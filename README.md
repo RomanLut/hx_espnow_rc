@@ -1,6 +1,6 @@
-![GitHub stars](https://img.shields.io/github/stars/RomanLut/hx-esp32-cam-fpv?style=for-the-badge)
-![GitHub forks](https://img.shields.io/github/forks/RomanLut/hx-esp32-cam-fpv?style=for-the-badge)
-![Downloads](https://img.shields.io/github/downloads/RomanLut/hx-esp32-cam-fpv/total?style=for-the-badge)
+![GitHub stars](https://img.shields.io/github/stars/RomanLut/hx_espnow_rc?style=for-the-badge)
+![GitHub forks](https://img.shields.io/github/forks/RomanLut/hx_espnow_rc?style=for-the-badge)
+![Downloads](https://img.shields.io/github/downloads/RomanLut/hx_espnow_rc/total?style=for-the-badge)
 
 **Goals:**
 - [x] transmit 16 RC channels
