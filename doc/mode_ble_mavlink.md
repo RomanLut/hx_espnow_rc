@@ -4,6 +4,16 @@ Profile sends RC channels directly to the built-in Bluetooth of an Android-based
 
 No pairing is required. The transmitter is a BLE peripheral with a custom GATT service; the GS finds it by the service UUID and connects without bonding.
 
+# Key and lock
+
+The transmitter and the GS use the same key: `ble_key` in the transmitter profile, **GS Settings -> Wifi and UART Settings -> HXRC BLE Key** in the GS menu (shown when **Telemetry UART** is **Bluetooth HXRC**). Default is `0` on both sides. The GS connects only to a transmitter with its key.
+
+The transmitter and the GS lock to each other on the first connection:
+* The transmitter accepts only that GS until it is powered off. Another GS with the same key is disconnected and does not try to connect.
+* The GS connects only to that transmitter until the GS app is restarted or the key is changed in the menu. Another transmitter switched on nearby does not take over the link, also after the link is lost and restored.
+
+Use different keys when several pilots fly with BLE transmitters in one place, so each GS connects to its own transmitter on the first connection.
+
 The link is bidirectional:
 * transmitter -> GS: Mavlink 2 `RC_CHANNELS_OVERRIDE`, 50 packets/sec by default.
 * GS -> transmitter: telemetry from the air unit (flight controller telemetry stream). It is output to the HC-06 port, or to USB serial if `usb_serial_telemetry_output` is enabled, as in the `ESPNOW` mode.
@@ -35,6 +45,8 @@ Example **profileX.json**:
 
 `ble_name` - Bluetooth device name, optional, default `HXRC`. The GS finds the transmitter by the service UUID, not by the name.
 
+`ble_key` - key, `0`...`99`, optional, default `0`. Must match **HXRC BLE Key** in the GS menu.
+
 `packet_rate` - RC packets per second, optional, 1...100, default 50.
 
 `usb_serial_telemetry_output`, `usb_serial_baudrate` - output GS telemetry to USB serial instead of the HC-06 port, see `ESPNOW` mode.
@@ -44,6 +56,11 @@ Example **profileX.json**:
 GATT service `48585243-0001-4b5a-9a3e-6d1f2a7b0e51`:
 * `48585243-0002-4b5a-9a3e-6d1f2a7b0e51` - notify, transmitter -> GS byte stream.
 * `48585243-0003-4b5a-9a3e-6d1f2a7b0e51` - write without response, GS -> transmitter byte stream.
+* `48585243-0004-4b5a-9a3e-6d1f2a7b0e51` - write, authentication. The GS writes 5 bytes right after connecting, before it subscribes to notifications: protocol version (`1`), key (uint16 LE), GS device id (uint16 LE, nonzero). The transmitter disconnects a GS with another version, key or device id (if it is already locked), and a GS which does not authenticate within 5 seconds. RC frames are sent, and telemetry is accepted, only after authentication.
+
+Advertising carries manufacturer data with company id `0xFFFF`: protocol version (`1`), key (uint16 LE), id of the GS the transmitter is locked to (uint16 LE, `0` = not locked). The GS uses it to skip transmitters with another key or locked to another GS without connecting.
+
+Transmitter and GS must both support the same protocol version: a GS without key support does not connect to this firmware, and this GS does not connect to older transmitter firmware.
 
 The GS requests MTU 247, so every RC packet is sent in one notification, and high connection priority (11.25...15ms interval). After the GS subscribes to notifications, the transmitter requests a 7.5...10ms interval, which overrides it where Android accepts the request.
 

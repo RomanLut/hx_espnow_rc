@@ -1,6 +1,7 @@
 {
 	"transmitter_mode": "BLEMAVLINK",
 	"ble_name": "HXRC",
+	"ble_key": 0,
 	"packet_rate": 50,
 	"mapping": [
       	{ "event": { "name": "CONNECTED"	},	"op": { "name": "SOUND",	"parm": "/connected.mp3"		} },

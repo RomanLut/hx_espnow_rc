@@ -97,6 +97,18 @@ class ModeBLEMavlinkRxCallbacks : public NimBLECharacteristicCallbacks
 
 //===================================================================================
 //===================================================================================
+// Receives the GS key and device id written right after connecting.
+class ModeBLEMavlinkAuthCallbacks : public NimBLECharacteristicCallbacks
+{
+    void onWrite( NimBLECharacteristic* characteristic, ble_gap_conn_desc* desc ) override
+    {
+        NimBLEAttValue value = characteristic->getValue();
+        ModeBLEMavlink::instance.onAuth( desc->conn_handle, value.data(), value.length() );
+    }
+};
+
+//===================================================================================
+//===================================================================================
 // Asks for a short connection interval once the GS has subscribed to RC notifications.
 //
 // The request is sent here, not in onConnect(): the GS calls requestConnectionPriority(HIGH)
@@ -117,6 +129,7 @@ class ModeBLEMavlinkTxCallbacks : public NimBLECharacteristicCallbacks
 static ModeBLEMavlinkServerCallbacks serverCallbacks;
 static ModeBLEMavlinkRxCallbacks rxCallbacks;
 static ModeBLEMavlinkTxCallbacks txCallbacks;
+static ModeBLEMavlinkAuthCallbacks authCallbacks;
 
 //===================================================================================
 //===================================================================================
@@ -136,6 +149,11 @@ ModeBLEMavlink::ModeBLEMavlink()
     this->bytesReceived = 0;
     this->notifyFailures = 0;
     this->rxDropped = 0;
+    this->key = 0;
+    this->authenticated = false;
+    this->connectTime = 0;
+    this->lockedGsId = 0;
+    this->authRejects = 0;
 }
 
 //===================================================================================
@@ -148,21 +166,31 @@ void ModeBLEMavlink::start( JsonDocument* json, HC06Interface* externalBTSerial 
 
     const char* bleName = HXRC_BLE_DEFAULT_NAME;
     int packetRate = HXRC_BLE_DEFAULT_PACKET_RATE;
+    int bleKey = 0;
     if ( json )
     {
         bleName = (*json)["ble_name"] | HXRC_BLE_DEFAULT_NAME;
         packetRate = (*json)["packet_rate"] | HXRC_BLE_DEFAULT_PACKET_RATE;
+        bleKey = (*json)["ble_key"] | 0;
     }
     if ( packetRate <= 0 || packetRate > 100 )
     {
         ErrorLog::instance.write("Invalid BLE packet rate\n");
         packetRate = HXRC_BLE_DEFAULT_PACKET_RATE;
     }
+    if ( bleKey < 0 || bleKey > HXRC_BLE_KEY_MAX )
+    {
+        ErrorLog::instance.write("Invalid BLE key\n");
+        bleKey = 0;
+    }
+    this->key = (uint16_t)bleKey;
 
     HXRCLOG.print("BLE MAVLink start, name=");
     HXRCLOG.print(bleName);
     HXRCLOG.print(" rate=");
-    HXRCLOG.println(packetRate);
+    HXRCLOG.print(packetRate);
+    HXRCLOG.print(" key=");
+    HXRCLOG.println(this->key);
 
     pinMode(LED_PIN,OUTPUT);
     digitalWrite(LED_PIN, HIGH );
@@ -186,12 +214,15 @@ void ModeBLEMavlink::start( JsonDocument* json, HC06Interface* externalBTSerial 
     this->txCharacteristic->setCallbacks( &txCallbacks );
     NimBLECharacteristic* rx = service->createCharacteristic( HXRC_BLE_RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR );
     rx->setCallbacks( &rxCallbacks );
+    NimBLECharacteristic* auth = service->createCharacteristic( HXRC_BLE_AUTH_UUID, NIMBLE_PROPERTY::WRITE );
+    auth->setCallbacks( &authCallbacks );
     service->start();
 
     NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
     //128-bit service UUID fills the advertising packet; the name goes to the scan response
     advertising->addServiceUUID( HXRC_BLE_SERVICE_UUID );
     advertising->setScanResponse( true );
+    this->updateAdvertisingData();
     advertising->start();
 
     esp_task_wdt_reset();
@@ -206,6 +237,8 @@ void ModeBLEMavlink::start( JsonDocument* json, HC06Interface* externalBTSerial 
 void ModeBLEMavlink::onConnected( uint16_t connHandle )
 {
     this->mtu = 23;
+    this->authenticated = false;
+    this->connectTime = millis();
     this->connHandle = connHandle;
 }
 
@@ -215,6 +248,68 @@ void ModeBLEMavlink::onConnected( uint16_t connHandle )
 void ModeBLEMavlink::onDisconnected()
 {
     this->connHandle = BLE_HS_CONN_HANDLE_NONE;
+    this->authenticated = false;
+}
+
+//===================================================================================
+//===================================================================================
+// Checks the GS key and device id; called from the NimBLE host task.
+// Locks to the first GS which passes the check, until power down; disconnects any other.
+void ModeBLEMavlink::onAuth( uint16_t connHandle, const uint8_t* data, size_t length )
+{
+    if ( connHandle != this->connHandle ) return;
+
+    bool ok = ( length == HXRC_BLE_AUTH_SIZE ) && ( data[0] == HXRC_BLE_PROTOCOL_VERSION );
+    uint16_t gsKey = ok ? (uint16_t)( data[1] | ( data[2] << 8 ) ) : 0;
+    uint16_t gsId = ok ? (uint16_t)( data[3] | ( data[4] << 8 ) ) : 0;
+
+    ok = ok && ( gsKey == this->key ) && ( gsId != 0 ) &&
+        ( this->lockedGsId == 0 || this->lockedGsId == gsId );
+
+    if ( !ok )
+    {
+        this->authRejects++;
+        this->server->disconnect( connHandle );
+        return;
+    }
+
+    if ( this->lockedGsId == 0 )
+    {
+        this->lockedGsId = gsId;
+        //advertising is stopped while connected; NimBLE uses new data when it restarts advertising
+        this->updateAdvertisingData();
+    }
+    this->authenticated = true;
+}
+
+//===================================================================================
+//===================================================================================
+// Puts protocol version, key and locked GS id into advertising manufacturer data.
+void ModeBLEMavlink::updateAdvertisingData()
+{
+    uint16_t lockedId = this->lockedGsId;
+    const uint8_t data[7] = {
+        0xFF, 0xFF,  //company id: reserved for internal use
+        HXRC_BLE_PROTOCOL_VERSION,
+        (uint8_t)( this->key & 0xFF ), (uint8_t)( this->key >> 8 ),
+        (uint8_t)( lockedId & 0xFF ), (uint8_t)( lockedId >> 8 )
+    };
+    NimBLEDevice::getAdvertising()->setManufacturerData( std::string( (const char*)data, sizeof( data ) ) );
+}
+
+//===================================================================================
+//===================================================================================
+// Disconnects a central which did not authenticate in time, so it does not keep the
+// only connection slot from the locked GS.
+void ModeBLEMavlink::checkAuthTimeout()
+{
+    uint16_t handle = this->connHandle;
+    if ( handle == BLE_HS_CONN_HANDLE_NONE || this->authenticated ) return;
+    if ( millis() - this->connectTime < HXRC_BLE_AUTH_TIMEOUT_MS ) return;
+
+    this->connectTime = millis();  //do not repeat the request every loop while disconnecting
+    this->authRejects++;
+    this->server->disconnect( handle );
 }
 
 //===================================================================================
@@ -223,7 +318,7 @@ void ModeBLEMavlink::onDisconnected()
 // as a serial port without flow control would.
 void ModeBLEMavlink::onReceived( const uint8_t* data, size_t length )
 {
-    if ( this->rxStream == NULL ) return;
+    if ( this->rxStream == NULL || !this->authenticated ) return;
     size_t sent = xStreamBufferSend( this->rxStream, data, length, 0 );
     if ( sent < length )
     {
@@ -257,7 +352,7 @@ void ModeBLEMavlink::sendFrame()
     if ( !this->encoder.loop( frameCapture ) ) return;
 
     uint16_t handle = this->connHandle;
-    if ( handle == BLE_HS_CONN_HANDLE_NONE ) return;
+    if ( handle == BLE_HS_CONN_HANDLE_NONE || !this->authenticated ) return;
 
     size_t chunkSize = this->mtu > ATT_NOTIFY_HEADER_SIZE ? this->mtu - ATT_NOTIFY_HEADER_SIZE : 20;
     size_t offset = 0;
@@ -374,7 +469,11 @@ void ModeBLEMavlink::printStats()
     HXRCLOG.print(" rxBytes:");
     HXRCLOG.print( this->bytesReceived );
     HXRCLOG.print(" rxDropped:");
-    HXRCLOG.println( this->rxDropped );
+    HXRCLOG.print( this->rxDropped );
+    HXRCLOG.print(" lockedGs:");
+    HXRCLOG.print( this->lockedGsId );
+    HXRCLOG.print(" authRejects:");
+    HXRCLOG.println( this->authRejects );
 }
 
 //===================================================================================
@@ -387,6 +486,8 @@ void ModeBLEMavlink::loop(
     )
 {
     ModeBase::loop(channels, externalBTSerial, sport);
+
+    this->checkAuthTimeout();
 
     bool isConnectedNow = this->isConnected();
     if ( isConnectedNow != this->connected )
@@ -431,10 +532,10 @@ void ModeBLEMavlink::loop(
 
 //===================================================================================
 //===================================================================================
-// Returns true while a GS is connected.
+// Returns true while an authenticated GS is connected.
 bool ModeBLEMavlink::isConnected()
 {
-    return this->connHandle != BLE_HS_CONN_HANDLE_NONE;
+    return ( this->connHandle != BLE_HS_CONN_HANDLE_NONE ) && this->authenticated;
 }
 
 //===================================================================================
