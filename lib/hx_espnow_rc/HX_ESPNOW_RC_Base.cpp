@@ -8,6 +8,7 @@ HXRCBase::HXRCBase()
     senderState = HXRCSS_INIT;
     waitAck = false;
     memset(peerMac,0,6);
+    peerLocked = false;
 }
 
 //=====================================================================
@@ -104,3 +105,38 @@ const uint8_t* HXRCBase::getPeerMac() const
     return this->peerMac;
 }
 
+//=====================================================================
+//=====================================================================
+bool HXRCBase::isPeerLocked() const
+{
+    return this->peerLocked;
+}
+
+//=====================================================================
+//=====================================================================
+void HXRCBase::initPeerLock()
+{
+    this->peerLocked = false;
+    memset(this->peerMac, 0, 6);
+#if defined(ESP32)
+    memset(capture.peerMac, 0, 6);
+#endif
+}
+
+//=====================================================================
+//=====================================================================
+//Called from receive callback (Wifi task) after length, key and CRC are verified.
+bool HXRCBase::acceptPeer( const uint8_t* srcMac )
+{
+    if ( this->peerLocked )
+    {
+        return memcmp( srcMac, this->peerMac, 6 ) == 0;
+    }
+
+    memcpy( this->peerMac, srcMac, 6 );
+#if defined(ESP32)
+    memcpy( capture.peerMac, srcMac, 6 );
+#endif
+    this->peerLocked = true;
+    return true;
+}

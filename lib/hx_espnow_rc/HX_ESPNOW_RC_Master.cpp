@@ -64,17 +64,21 @@ void IRAM_ATTR HXRCMaster::OnDataRecv(const uint8_t *mac, const uint8_t *incomin
         ( pPayload->key == config.key )
         )
     {
-        if ( pPayload->checkCRC() )
+        if ( !pPayload->checkCRC() )
+        {
+            receiverStats.onPacketCRCError();
+        }
+        else if ( !this->acceptPeer( mac ) )
+        {
+            //valid packet from another receiver
+            receiverStats.onForeignPacket();
+        }
+        else
         {
             this->lastReceived = millis();
 
             this->A1 = pPayload->A1;
             this->A2 = pPayload->A2;
-
-            memcpy( this->peerMac, mac, 6 );
-#if defined(ESP32)
-            memcpy( capture.peerMac, mac, 6 );
-#endif
 
             if ( receiverStats.onPacketReceived( pPayload->packetId, pPayload->sequenceId, pPayload->length, pPayload->RSSIDbm, pPayload->NoiseFloor ) )
             {
@@ -114,10 +118,6 @@ void IRAM_ATTR HXRCMaster::OnDataRecv(const uint8_t *mac, const uint8_t *incomin
                 this->transmitterStats.onPacketAck( outgoingData.length );
             }
         }
-        else
-        {
-            receiverStats.onPacketCRCError();
-        }
     }
     else
     {
@@ -144,6 +144,8 @@ bool HXRCMaster::init( HXRCConfig config )
     {
         return false;
     }
+
+    this->initPeerLock();
 
     esp_now_register_send_cb(OnDataSentStatic);
     esp_now_register_recv_cb(OnDataRecvStatic);

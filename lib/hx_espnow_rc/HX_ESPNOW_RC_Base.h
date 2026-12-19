@@ -35,7 +35,17 @@ protected:
     HXRCReceiverStats receiverStats;
 
     uint8_t peerMac[6];
-    
+
+    //Peer locking: the first valid peer (by source MAC) is locked until power down (or next init()).
+    //Packets from other devices are ignored afterwards.
+    volatile bool peerLocked;
+
+    void initPeerLock();
+
+    //called from receive callback after key and CRC are verified
+    //returns true if packet should be processed; locks the peer on first accepted packet
+    bool acceptPeer( const uint8_t* srcMac );
+
     volatile HXRCSenderStateEnum senderState;
 
     HXRCRingBuffer<HXRC_TELEMETRY_BUFFER_SIZE> incomingTelemetryBuffer;
@@ -66,6 +76,9 @@ public:
     void updateLed(int8_t ledPin, bool ledPinInverted);
 
     const uint8_t* getPeerMac() const;
+
+    //true after peer is locked; stays locked until power down
+    bool isPeerLocked() const;
 
     int getOutgoingTelemetryBufferAvailableForWrite()
     {
