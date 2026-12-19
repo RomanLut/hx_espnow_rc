@@ -6,6 +6,7 @@
 #include "modeEspNowRC.h"
 #include "modeXiroMini.h"
 #include "modeBLEGamepad.h"
+#include "modeBLEMavlink.h"
 #include "modeKYFPV.h"
 #include "modeConfig.h"
 
@@ -119,6 +120,10 @@ void ModeBase::startRequestedProfile( HC06Interface* externalBTSerial )
         else if ( strcmp( modeName, ModeBLEGamepad::name ) == 0)
         {
             ModeBase::currentModeHandler = &ModeBLEGamepad::instance;
+        }
+        else if ( strcmp( modeName, ModeBLEMavlink::name ) == 0)
+        {
+            ModeBase::currentModeHandler = &ModeBLEMavlink::instance;
         }
         else if ( strcmp( modeName, ModeXiroMini::name ) == 0)
         {

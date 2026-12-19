@@ -1,0 +1,5 @@
+{
+    "transmitter_mode" : "BLEMAVLINK",
+    "ble_name" : "HXRC",
+    "packet_rate" : 50
+}
