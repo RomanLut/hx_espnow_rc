@@ -98,6 +98,8 @@ public:
     volatile uint32_t rxDropped;
     // GS of the current connection passed the key and lock check.
     volatile bool authenticated;
+    // GS of the current connection enabled notifications on the RC (TX) characteristic.
+    volatile bool subscribed;
     volatile unsigned long connectTime;
     // GS device id this transmitter is locked to until power down; 0 = not locked.
     volatile uint16_t lockedGsId;
@@ -118,6 +120,7 @@ public:
     void onDisconnected();
     void onReceived( const uint8_t* data, size_t length );
     void onAuth( uint16_t connHandle, const uint8_t* data, size_t length );
+    void onSubscribeChanged( uint16_t connHandle, uint16_t subValue );
 
     bool isConnected();
     uint8_t getRSSIPercent();

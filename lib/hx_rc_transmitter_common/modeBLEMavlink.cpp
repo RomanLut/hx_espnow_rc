@@ -8,7 +8,7 @@
 
 #include "modeBLEMavlink.h"
 #include "txProfileManager.h"
-#include "ErrorLog.h"
+#include "errorLog.h"
 
 ModeBLEMavlink ModeBLEMavlink::instance;
 const char* ModeBLEMavlink::name = "BLEMAVLINK";
@@ -26,6 +26,9 @@ const char* ModeBLEMavlink::name = "BLEMAVLINK";
 
 //MAVLink v2 maximum frame size (MAVLINK_MAX_PACKET_LEN)
 #define MAVLINK_FRAME_SIZE_MAX  280
+
+//notify bit of the onSubscribe() subValue (NIMBLE_SUB_NOTIFY, private to NimBLECharacteristic.cpp)
+#define BLE_SUB_NOTIFY          0x0001
 
 //===================================================================================
 //===================================================================================
@@ -109,7 +112,8 @@ class ModeBLEMavlinkAuthCallbacks : public NimBLECharacteristicCallbacks
 
 //===================================================================================
 //===================================================================================
-// Asks for a short connection interval once the GS has subscribed to RC notifications.
+// Tracks the GS subscription to RC notifications and asks for a short connection interval
+// once the GS has subscribed.
 //
 // The request is sent here, not in onConnect(): the GS calls requestConnectionPriority(HIGH)
 // right after connecting, which sets a 11.25-15ms interval and would override an earlier
@@ -119,6 +123,7 @@ class ModeBLEMavlinkTxCallbacks : public NimBLECharacteristicCallbacks
 {
     void onSubscribe( NimBLECharacteristic* characteristic, ble_gap_conn_desc* desc, uint16_t subValue ) override
     {
+        ModeBLEMavlink::instance.onSubscribeChanged( desc->conn_handle, subValue );
         if ( subValue != 0 )
         {
             NimBLEDevice::getServer()->updateConnParams( desc->conn_handle, BLE_CONN_INTERVAL_MIN, BLE_CONN_INTERVAL_MAX, 0, BLE_SUPERVISION_TIMEOUT );
@@ -151,6 +156,7 @@ ModeBLEMavlink::ModeBLEMavlink()
     this->rxDropped = 0;
     this->key = 0;
     this->authenticated = false;
+    this->subscribed = false;
     this->connectTime = 0;
     this->lockedGsId = 0;
     this->authRejects = 0;
@@ -238,6 +244,7 @@ void ModeBLEMavlink::onConnected( uint16_t connHandle )
 {
     this->mtu = 23;
     this->authenticated = false;
+    this->subscribed = false;
     this->connectTime = millis();
     this->connHandle = connHandle;
 }
@@ -249,6 +256,19 @@ void ModeBLEMavlink::onDisconnected()
 {
     this->connHandle = BLE_HS_CONN_HANDLE_NONE;
     this->authenticated = false;
+    this->subscribed = false;
+}
+
+//===================================================================================
+//===================================================================================
+// Records whether the GS of the current connection receives RC notifications; called from
+// the NimBLE host task.
+// NimBLE also reports a subscription change with subValue 0 when a connection ends, which
+// can arrive after a new connection was recorded, so events of other handles are ignored.
+void ModeBLEMavlink::onSubscribeChanged( uint16_t connHandle, uint16_t subValue )
+{
+    if ( connHandle != this->connHandle ) return;
+    this->subscribed = ( subValue & BLE_SUB_NOTIFY ) != 0;
 }
 
 //===================================================================================
@@ -352,7 +372,7 @@ void ModeBLEMavlink::sendFrame()
     if ( !this->encoder.loop( frameCapture ) ) return;
 
     uint16_t handle = this->connHandle;
-    if ( handle == BLE_HS_CONN_HANDLE_NONE || !this->authenticated ) return;
+    if ( handle == BLE_HS_CONN_HANDLE_NONE || !this->authenticated || !this->subscribed ) return;
 
     size_t chunkSize = this->mtu > ATT_NOTIFY_HEADER_SIZE ? this->mtu - ATT_NOTIFY_HEADER_SIZE : 20;
     size_t offset = 0;
@@ -532,10 +552,11 @@ void ModeBLEMavlink::loop(
 
 //===================================================================================
 //===================================================================================
-// Returns true while an authenticated GS is connected.
+// Returns true while an authenticated GS is connected and subscribed to RC notifications.
+// Without the subscription a GS gets no RC frames, so the link is not reported as up.
 bool ModeBLEMavlink::isConnected()
 {
-    return ( this->connHandle != BLE_HS_CONN_HANDLE_NONE ) && this->authenticated;
+    return ( this->connHandle != BLE_HS_CONN_HANDLE_NONE ) && this->authenticated && this->subscribed;
 }
 
 //===================================================================================

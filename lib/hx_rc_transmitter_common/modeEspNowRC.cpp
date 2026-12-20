@@ -4,7 +4,7 @@
 
 #include "modeEspNowRC.h"
 #include "txProfileManager.h"
-#include "ErrorLog.h"
+#include "errorLog.h"
 
 #include "HX_ESPNOW_RC_Slave.h"
 
