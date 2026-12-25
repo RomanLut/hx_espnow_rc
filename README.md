@@ -239,3 +239,13 @@ https://github.com/martin-ger/ESP_E58-Drone
 https://github.com/Hermann-SW/wireless-control-Eachine-E52-drone
 
 https://github.com/Boyyt357/ESP32-ESPNOW-RC-Transmitter-Receiver
+
+# Express LRS on bare esp project
+
+https://github.com/villimikko/esp32-s3-elrs-receiver
+
+https://github.com/misaelzapata/c3-elrs-rx
+
+https://github.com/HoarderSam/ChiplessLRS
+
+https://github.com/jsky2530/elrs-s3
