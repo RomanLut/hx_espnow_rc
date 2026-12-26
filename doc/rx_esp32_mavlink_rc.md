@@ -13,8 +13,8 @@ Mavlink v1 and Mavlink v2 are supported. v1 allows to pass 8 channels only.
 
 RSSI is injected into channel 16(or 8).
 
-Receiver can be powered from 5V BEC or directly from 1S battery (3.0V...5.0V).
-If you are going to power it from 1S battery, linear regulator should be low-drop one (0.2...0.3V at 340mAh). ESP32 will operate stable down to 2.7V, allowing dischaging battery down to 3V.
+Receiver can be powered from 5V BEC or directly from 1S battery (3.0V...5.0V, with low-drop regulator only).
+If you are going to power it from 1S battery, linear regulator should be low-drop one (0.2...0.3V at 340mA), f.e. TLV1117LV33. AMS1117-3.3 and LM1117-3.3 need 4.8V or more at input and are suitable for 5V BEC only. ESP32 will operate stable down to 2.7V, allowing dischaging battery down to 3V.
 
 Peak power consumption is ~340mA.
 
@@ -33,7 +33,7 @@ There are no RC_CHANNELS_OVERRIDE messages on failsafe.
 # Parts list
 
 - ESP32-WROOM-32 or ESP32-WROOM-32U (recommended) module 
-- 3.3V LDO SOT223 (AMS1117-3.3, LM1117-3.3, LM3940 or other)
+- 3.3V LDO SOT223: TLV1117LV33 (recommended, max 5.5V input), or AMS1117-3.3, LM1117-3.3 for 5V supply. Do not use LM3940 with this wiring: it has different pinout (IN, GND, OUT)
 - 2x 10k 0804 smd resistors
 - 2x 1206 10uf capacitors
 - dipole or whip antenna (optional)

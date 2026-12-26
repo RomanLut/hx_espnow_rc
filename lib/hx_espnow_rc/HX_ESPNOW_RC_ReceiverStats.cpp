@@ -31,6 +31,7 @@ void HXRCReceiverStats::reset()
     this->packetsRetransmit = 0;
     this->packetsCRCError = 0;
     this->packetsInvalid = 0;
+    this->packetsForeign = 0;
     this->resyncCount = 0;
     this->resyncCounter = 0;
 
@@ -186,7 +187,7 @@ void HXRCReceiverStats::printStats()
     HXRCLOG.printf(" | RSSI: %d", getRSSI() );
     HXRCLOG.printf(" | Recv/retransm: %u/%u(%2u%%))", packetsReceived, packetsRetransmit, this->getRetransmitRatio());
     HXRCLOG.printf(" | Lost: %u", packetsLost);
-    HXRCLOG.printf(" | Invalid/CRC: %u/%u", packetsInvalid, packetsCRCError);
+    HXRCLOG.printf(" | Invalid/CRC/Foreign: %u/%u/%u", packetsInvalid, packetsCRCError, packetsForeign);
     HXRCLOG.printf(" | Tel. overflow/resync: %u/%u", telemetryOverflowCount, resyncCount);
     HXRCLOG.printf(" | In telemetry: %d b/s\n", getTelemetryReceivedSpeed());
 }
@@ -210,4 +211,11 @@ void HXRCReceiverStats::onInvalidPacket()
 void HXRCReceiverStats::onPacketCRCError()
 {
     this->packetsCRCError++;
+}
+
+//=====================================================================
+//=====================================================================
+void HXRCReceiverStats::onForeignPacket()
+{
+    this->packetsForeign++;
 }

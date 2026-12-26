@@ -7,7 +7,7 @@
 #include "modeBLEGamepad.h"
 
 #include "AudioManager.h"
-#include "ErrorLog.h"
+#include "errorLog.h"
 
 StateRun StateRun::instance;
 

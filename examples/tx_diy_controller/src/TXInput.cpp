@@ -1,6 +1,6 @@
 #include "TXInput.h"
 #include "ModeBLEGamepad.h"
-#include "ErrorLog.h"
+#include "errorLog.h"
 #include "AudioManager.h"
 
 #define TRIM_MAX  32

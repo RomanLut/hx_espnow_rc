@@ -27,6 +27,8 @@ Profile to be used with receivers:
 
 **espnow_key** - security key. Should be equal on transmitter and receiver. Please make sure you do not use default **zero** key!
 
+Transmitter and receiver lock to each other: each accepts only the first device it hears with the right key, until it is powered off. To use another transmitter with the same key, power cycle the receiver.
+
 **espnow_long_range_mode** - enable or disable ESP-NOW Long Range mode
 
 **ap_name** - Wifi access point name. Specify `""` to disable AP.

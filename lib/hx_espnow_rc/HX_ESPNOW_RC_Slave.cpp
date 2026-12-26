@@ -75,7 +75,16 @@ void HXRCSlave::OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int 
         ( pPayload->key == config.key ) 
     )
     {
-        if ( pPayload->checkCRC() )
+        if ( !pPayload->checkCRC() )
+        {
+            receiverStats.onPacketCRCError();
+        }
+        else if ( !this->acceptPeer( mac ) )
+        {
+            //valid packet from another transmitter
+            receiverStats.onForeignPacket();
+        }
+        else
         {
 #if defined(ESP8266)
             {
@@ -91,10 +100,6 @@ void HXRCSlave::OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int 
             }
             portEXIT_CRITICAL(&this->channelsMux);
 #endif
-            memcpy( this->peerMac, mac, 6 );
-#if defined(ESP32)
-            memcpy( capture.peerMac, mac, 6 );
-#endif            
 
             if ( receiverStats.onPacketReceived( pPayload->packetId, pPayload->sequenceId, pPayload->length, 0, 0  ) )
             {
@@ -120,10 +125,6 @@ void HXRCSlave::OnDataRecv(const uint8_t *mac, const uint8_t *incomingData, int 
 */
 
             this->gotIncomingPacket = true;
-        }
-        else
-        {
-            receiverStats.onPacketCRCError();
         }
     }
     else
@@ -153,6 +154,8 @@ bool HXRCSlave::init( HXRCConfig config )
     {
         return false;
     }
+
+    this->initPeerLock();
 
     esp_now_register_recv_cb(OnDataRecvStatic);
     esp_now_register_send_cb(OnDataSentStatic);

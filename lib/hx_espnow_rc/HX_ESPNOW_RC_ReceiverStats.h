@@ -44,6 +44,8 @@ public:
 
     uint16_t packetsCRCError;
     uint16_t packetsInvalid;
+    //valid packets from devices other than locked peer
+    uint16_t packetsForeign;
     uint32_t telemetryBytesReceivedTotal;
 
     uint32_t lastTelemetryBytesReceivedSpeed;
@@ -74,5 +76,6 @@ public:
 
     void onInvalidPacket();
     void onPacketCRCError();
+    void onForeignPacket();
 
 };
