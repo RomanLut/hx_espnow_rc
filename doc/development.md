@@ -80,6 +80,8 @@ Packets are sent to broadcast address. This allows to implement fast, ACKless, n
                                                                                   
 There is no bind procedure. Devices have to be flashed with same USE_KEY, WIFI_CHANNEL (and LR_MODE).
 
+Transmitter and receiver lock to each other: each accepts only the first device it hears with the right key, until it is powered off. To use another transmitter with the same key, power cycle the receiver.
+
 (todo: bind receiver to the first available transmitter after flashing)
 
 # Hacking protection
