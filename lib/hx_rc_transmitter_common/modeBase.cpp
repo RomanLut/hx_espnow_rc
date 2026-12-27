@@ -197,8 +197,8 @@ int ModeBase::getProfileIndexFromChannelValue( int value)
     //1300 => 3
     //...
     //1900 => 9
-    //2000 => 10
-    return (int)((value - 1000 + 50) / 100);
+    //1950...2000 => 9, there is no profile 11
+    return min( (int)((value - 1000 + 50) / 100), CONFIG_PROFILE_INDEX );
 }
 
 //=====================================================================

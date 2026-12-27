@@ -27,7 +27,8 @@ void TXProfileManager::loadConfig(int profileIndex)
     HXRCLOG.println(fname);
     File file = SPIFFS.open(fname);
 
-    if ( !file) 
+    //SPIFFS returns a directory if there is no such file
+    if ( !file || file.isDirectory() )
     {
         if ( profileIndex != CONFIG_PROFILE_INDEX) 
         {
