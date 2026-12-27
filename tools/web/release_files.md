@@ -1,6 +1,6 @@
 ### Files
 
-The easiest way to flash is [from the browser](https://romanlut.github.io/hx_espnow_rc/). It flashes the latest release.
+The easiest way to flash is [from the browser](https://romanlut.github.io/hx_espnow_rc/install.html). It flashes the latest release.
 
 - `*-full.bin` - ESP32 and ESP32-S3, the whole flash, write at `0x0`. It replaces profiles of a transmitter with the examples.
 - `*.bin` of ESP32 and ESP32-S3 - update only, write at `0x10000`. Profiles are kept.

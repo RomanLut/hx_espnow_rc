@@ -29,17 +29,27 @@ Versions of PlatformIO platforms and libraries are exact in `platformio.ini`, so
 
 Each push builds all devices from [devices.json](/tools/devices.json). Download them in GitHub: Actions, the run, artifact `firmware`. Add a new project to `devices.json` to have it in builds, releases and on the flashing page.
 
+## Site
+
+https://romanlut.github.io/hx_espnow_rc/ is the landing page, `install.html` flashes the devices. Pages are in [tools/web](/tools/web).
+
+The site is updated by the Pages workflow when:
+
+- a release is published: firmware of this release,
+- pages are changed on `main`: the same firmware with new pages,
+- before the first release, each build of `main`: its firmware, marked as a development build.
+
 Required once, in settings of the repository:
 
 - Pages: Source: GitHub Actions.
-- Environments: github-pages: Deployment branches and tags: add tag rule `v*`.
+- Environments: github-pages: Deployment branches and tags: `main`, and tag rule `v*`.
 
 ## How to make a release
 
 1. Merge everything to `main`. Update [CHANGELOG.md](/CHANGELOG.md): what is new, what is fixed, what to do when updating, what was not tested.
 2. Set `HXRC_VERSION` to `1.2.0-rc1`, commit, push. Create and push tag `v1.2.0-rc1`.
 3. GitHub builds the firmware and creates a draft of the release. Publish it, it is marked as a pre-release.
-4. Actions, Pages, Run workflow, tag `v1.2.0-rc1`: the page flashes the release candidate now.
+4. Actions, Pages, Run workflow, tag `v1.2.0-rc1`: the page flashes the release candidate now, and says so.
 5. Test these files, see below. If something is changed, repeat with `rc2`.
 6. Set `HXRC_VERSION` to `1.2.0` and the date in CHANGELOG.md. Do not change anything else. Commit, push, tag `v1.2.0`.
 7. Check the draft and publish it. The flashing page is updated automatically.

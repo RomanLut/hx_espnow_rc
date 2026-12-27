@@ -3,7 +3,8 @@
 
 package.py list                         devices, JSON
 package.py device ID PARTS              copy files of one built example to PARTS/ID
-package.py site PARTS SITE              page for flashing from the browser
+package.py site PARTS SITE              site with the page for flashing from the browser
+package.py pages SITE                   pages of an existing site again, from tools/web
 package.py release PARTS SITE OUT       files for the release
 package.py notes                        text of the release, from CHANGELOG.md
 package.py check TAG                    fails if the tag is not the version in the sources
@@ -126,11 +127,11 @@ def manifest(device, images):
 
 
 def make_site(parts, site):
+    """Firmware of PARTS, with the pages of tools/web."""
     devices, version = load_parts(parts)
     shutil.rmtree(site, ignore_errors=True)
     site.mkdir(parents=True)
     web_tools(site / "esp-web-tools")
-    options = {}
     for device in devices:
         out = site / "firmware" / device["id"]
         out.mkdir(parents=True)
@@ -140,6 +141,19 @@ def make_site(parts, site):
         (out / "manifest.json").write_text(manifest(device, [i for i in images if i["path"] != "spiffs.bin"]))
         if device.get("files"):
             (out / "manifest-files.json").write_text(manifest(device, images))
+        (out / "info.json").write_text(json.dumps(device, indent=1))
+    render_pages(site)
+
+
+def render_pages(site):
+    """Pages of tools/web for the firmware which is in SITE/firmware. Used again when only the pages are changed."""
+    devices = [json.loads((site / "firmware" / d["id"] / "info.json").read_text())
+               for d in DEVICES if (site / "firmware" / d["id"] / "info.json").exists()]
+    if not devices:
+        sys.exit(f"{site}: no firmware")
+    version = devices[0]["version"]
+    options = {}
+    for device in devices:
         attributes = f'value="{device["id"]}" data-type="{device["type"]}"'
         if device.get("doc"):
             attributes += f' data-doc="{DOC_URL}{device["doc"]}"'
@@ -154,9 +168,12 @@ def make_site(parts, site):
         options.setdefault(device["type"], []).append(
             f'<option {attributes}>{html.escape(device["board"])} - {html.escape(device["name"])}</option>')
     groups = "\n".join(f'<optgroup label="{t}">\n' + "\n".join(o) + "\n</optgroup>" for t, o in options.items())
-    page = (ROOT / "tools/web/index.html").read_text(encoding="utf-8")
-    page = page.replace("{{VERSION}}", html.escape(version)).replace("{{DEVICES}}", groups)
-    (site / "index.html").write_text(page, encoding="utf-8")
+    for name in ("index.html", "install.html"):
+        page = (ROOT / "tools/web" / name).read_text(encoding="utf-8")
+        page = page.replace("{{VERSION}}", html.escape(version)).replace("{{DEVICES}}", groups)
+        (site / name).write_text(page, encoding="utf-8")
+    for name in ("aker.css", "site.js"):
+        shutil.copy(ROOT / "tools/web" / name, site)
     (site / "version.txt").write_text(version + "\n")
     print("site", version)
 
@@ -202,6 +219,8 @@ def main():
         copy_device(sys.argv[2], args[1])
     elif command == "site" and len(args) == 2:
         make_site(*args)
+    elif command == "pages" and len(args) == 1:
+        render_pages(args[0])
     elif command == "release" and len(args) == 3:
         make_release(*args)
     elif command == "notes":

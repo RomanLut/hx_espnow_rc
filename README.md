@@ -211,7 +211,7 @@ Uplink data rate is ~12kBit/sec in normal mode and ~2.4kBit/sec in LR mode.
 Additionally library transmits A1 and A2 (32-bit) values for simple telemetry.
 
 # Building and Flashing
-**From the browser:** open https://romanlut.github.io/hx_espnow_rc/ in Chrome or Edge on a computer, connect the board to USB, select the device and press the button. Update of a transmitter keeps its profiles.
+**From the browser:** open https://romanlut.github.io/hx_espnow_rc/install.html in Chrome or Edge on a computer, connect the board to USB, select the device and press the button. Update of a transmitter keeps its profiles.
 
 Files for other tools and older versions are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases). See [what is new](/CHANGELOG.md).
 

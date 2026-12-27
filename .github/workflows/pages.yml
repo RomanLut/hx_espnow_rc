@@ -1,43 +1,90 @@
-# Page for flashing from the browser: https://romanlut.github.io/hx_espnow_rc/
-# It is updated when a release is published, with the files of this release. Release candidates are skipped,
-# start this workflow by hand to flash one of them from the page. See /doc/releases.md
+# Site of the project with the page for flashing from the browser: https://romanlut.github.io/hx_espnow_rc/
+# Firmware is taken from the latest published release. Before the first release it is the latest build of main.
+# Pages are taken from tools/web of main, so they can be changed without a new release. See /doc/releases.md
 name: Pages
 
 on:
   release:
     types: [released]
+  push:
+    branches: [main]
+    paths:
+      - "tools/web/**"
+      - "tools/package.py"
+      - "tools/devices.json"
+      - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Published release, for example v1.2.0"
-        required: true
+        description: "Release to flash from the page, for example v1.2.0-rc1. Empty: the latest release."
+        required: false
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
   group: pages
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Files of the release
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Firmware
+        id: firmware
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RUN: ${{ github.event.workflow_run.id }}
         run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "web-flasher-*.zip" --pattern SHA256SUMS.txt
-          sha256sum --check --ignore-missing SHA256SUMS.txt
-          unzip -q web-flasher-*.zip -d site
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+          mkdir firmware && cd firmware
+          if [ -z "$TAG" ]; then
+            TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          fi
+          if [ -n "$TAG" ]; then
+            if [ -n "$RUN" ]; then
+              echo "Release $TAG is on the page already, a build of main does not replace it"
+              echo "skip=1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Release $TAG"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "web-flasher-*.zip" --pattern SHA256SUMS.txt
+            sha256sum --check --ignore-missing SHA256SUMS.txt
+          else
+            if [ -z "$RUN" ]; then
+              RUN="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+            fi
+            if [ -z "$RUN" ]; then
+              echo "No release and no successful build of main" >&2
+              exit 1
+            fi
+            echo "No release yet, build $RUN of main"
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name firmware
+          fi
+          unzip -q web-flasher-*.zip -d ../site
+      - name: Pages from main
+        if: steps.firmware.outputs.skip != '1'
+        run: python3 tools/package.py pages site
+      - if: steps.firmware.outputs.skip != '1'
+        uses: actions/configure-pages@v6
+      - if: steps.firmware.outputs.skip != '1'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
+        if: steps.firmware.outputs.skip != '1'
         uses: actions/deploy-pages@v5

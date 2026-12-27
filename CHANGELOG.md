@@ -1,6 +1,6 @@
 # Changes
 
-One version for all transmitters and receivers. Install the same version on both. Files are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases), or [flash from the browser](https://romanlut.github.io/hx_espnow_rc/).
+One version for all transmitters and receivers. Install the same version on both. Files are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases), or [flash from the browser](https://romanlut.github.io/hx_espnow_rc/install.html).
 
 ## v1.2.0 (not released yet)
 
