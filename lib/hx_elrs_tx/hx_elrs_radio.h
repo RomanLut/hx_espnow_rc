@@ -48,6 +48,7 @@ private:
     void run();
     void buildToneTables();
     static bool startPhy();
+    bool startTask();
 
 public:
     ELRSTxRadio();
@@ -57,6 +58,9 @@ public:
     //telemetryRatio: 0, 2, 4...128
     bool begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, bool hybridSwitches, int powerMw);
     void end();
+
+    //Moves connected receiver to another rate. Blocks for up to 0.5s.
+    bool changeRate(int rateHz, uint8_t telemetryRatio);
     bool isRunning() const { return this->running; }
 
     //CRSF units

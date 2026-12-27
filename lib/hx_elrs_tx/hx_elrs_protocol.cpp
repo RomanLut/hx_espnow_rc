@@ -9,6 +9,7 @@
 
 #define ELRS_SYNC_MS_DISCONNECTED   1000
 #define ELRS_SYNC_MS_CONNECTED      5000
+#define ELRS_ANNOUNCE_COUNT         3
 
 //Only rates with 8 bytes packets
 const ELRSTxRate HX_ELRS_RATES[ELRS_RATES_COUNT] =
@@ -39,7 +40,9 @@ ELRSTxProtocol::ELRSTxProtocol()
 void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, bool hybridSwitches)
 {
     this->rate = rate;
-    memcpy(this->uid, uid, 6);
+    this->nextRate = rate;
+    this->announceCount = 0;
+    memmove(this->uid, uid, 6);
     this->telemetryRatio = telemetryRatio;
     this->hybridSwitches = hybridSwitches;
     this->crcSeed = (((uint16_t)uid[4] << 8) | uid[5]) ^ (ELRS_VERSION << 8);
@@ -83,6 +86,21 @@ const ELRSTxRate* ELRSTxProtocol::findRate(int hz)
 
 //=====================================================================
 //=====================================================================
+void ELRSTxProtocol::announceRate(const ELRSTxRate* rate)
+{
+    this->nextRate = rate;
+    this->announceCount = ELRS_ANNOUNCE_COUNT;
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxProtocol::changeRate(uint8_t telemetryRatio)
+{
+    this->init(this->uid, this->nextRate, telemetryRatio, this->hybridSwitches);
+}
+
+//=====================================================================
+//=====================================================================
 uint16_t ELRSTxProtocol::crc14(const uint8_t* data, int size, uint16_t crc)
 {
     crc &= 0x3fff;
@@ -117,9 +135,13 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
     uint32_t interval = connected ? ELRS_SYNC_MS_CONNECTED : ELRS_SYNC_MS_DISCONNECTED;
 
     //SYNC packet is sent on one frequency only. Position in the hop is changed, so it does not hit telemetry slot every time.
-    if ((this->getFrequency() == ELRS_FREQ_SYNC) &&
-        (this->syncSlot / 2 <= this->slot % this->rate->hop) &&
-        (!this->syncSent || (timeMs - this->lastSyncTime > interval)))
+    //New rate is announced on any frequency.
+    const int position = this->slot % this->rate->hop;
+    const bool announce = this->announceCount && ((position == 1) || (position == 2));
+    if (announce ||
+        ((this->getFrequency() == ELRS_FREQ_SYNC) &&
+        (this->syncSlot / 2 <= position) &&
+        (!this->syncSent || (timeMs - this->lastSyncTime > interval))))
     {
         this->syncSent = true;
         this->lastSyncTime = timeMs;
@@ -135,11 +157,12 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
         packet[0] = ELRS_PACKET_SYNC;
         packet[1] = this->hopIndex;
         packet[2] = this->slot;
-        packet[3] = this->rate->code;
+        packet[3] = announce ? this->nextRate->code : this->rate->code;
         packet[4] = (this->hybridSwitches ? 1 : 0) | (ratioCode << 1);
         packet[5] = this->uid[4];
         packet[6] = this->uid[5];
         this->finishPacket(packet, true);
+        if (announce) this->announceCount--;
         return true;
     }
 

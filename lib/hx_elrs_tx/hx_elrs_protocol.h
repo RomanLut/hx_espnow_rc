@@ -51,6 +51,9 @@ private:
     uint32_t lastSyncTime;
     bool syncSent;
 
+    const ELRSTxRate* nextRate;
+    volatile uint8_t announceCount;
+
     void finishPacket(uint8_t* packet, bool sync) const;
 
 public:
@@ -58,6 +61,12 @@ public:
 
     void init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, bool hybridSwitches);
     static const ELRSTxRate* findRate(int hz);
+
+    //Receiver stays on the rate of its first connection until power off, unless the transmitter announces another one.
+    //Call announceRate(), send packets until isAnnounced() returns true, then call changeRate().
+    void announceRate(const ELRSTxRate* rate);
+    bool isAnnounced() const { return this->announceCount == 0; }
+    void changeRate(uint8_t telemetryRatio);
 
     const ELRSTxRate* getRate() const { return this->rate; }
 

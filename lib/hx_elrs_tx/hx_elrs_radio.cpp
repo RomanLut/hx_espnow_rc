@@ -213,6 +213,29 @@ bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, 
     if (!found || !startPhy()) return false;
 
     this->protocol.init(uid, rate, telemetryRatio, hybridSwitches);
+    return this->startTask();
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::changeRate(int rateHz, uint8_t telemetryRatio)
+{
+    const ELRSTxRate* rate = ELRSTxProtocol::findRate(rateHz);
+    if (!rate || !this->task) return false;
+    if ((telemetryRatio == 1) || (telemetryRatio & (telemetryRatio - 1))) return false;
+
+    this->protocol.announceRate(rate);
+    const uint32_t t = millis();
+    while (!this->protocol.isAnnounced() && (millis() - t < 500)) delay(1);
+    this->end();
+    this->protocol.changeRate(telemetryRatio);
+    return this->startTask();
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::startTask()
+{
     this->buildToneTables();
     this->getStats(NULL, true);
 

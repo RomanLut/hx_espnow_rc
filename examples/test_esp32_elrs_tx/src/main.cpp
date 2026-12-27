@@ -5,6 +5,7 @@
 //BIND phrase       binding phrase, is not stored
 //SET rate telemetry_ratio hybrid(0,1) power_mw hold(0,1) trim_ppm channel_1
 //START, STOP
+//RATE rate telemetry_ratio     move connected receiver to another rate
 //STAT              prints and resets counters
 //TIME              microseconds since start, to compare the crystal with a clock of PC
 //Channel 1 is moved slowly if channel_1 is 0, the other channels are fixed.
@@ -60,6 +61,11 @@ static void processCommand(char* line)
         radio.setTrim(trim);
         bool ok = bound && radio.begin(uid, rate, ratio, hybrid, power);
         Serial.println(ok ? "OK START" : "ERR START");
+    }
+    else if (!strncmp(line, "RATE ", 5))
+    {
+        sscanf(line + 5, "%d %d", &rate, &ratio);
+        Serial.println(radio.changeRate(rate, ratio) ? "OK RATE" : "ERR RATE");
     }
     else if (!strcmp(line, "STOP"))
     {
