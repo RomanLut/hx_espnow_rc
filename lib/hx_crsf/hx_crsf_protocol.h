@@ -1,0 +1,97 @@
+#pragma once
+
+#include <stdint.h>
+#include <stddef.h>
+
+//CRSF frames, as exchanged between RC transmitter (EdgeTX/OpenTX) and external module.
+//This file does not depend on hardware and Arduino. It is tested on PC, see test/hx_crsf_protocol_test.cpp
+//
+//Frame: <address> <length> <type> <payload> <crc8>
+//length: number of bytes after length byte
+//crc8: polynom 0xD5, over type and payload
+
+#define CRSF_FRAME_SIZE_MAX             64
+#define CRSF_CHANNELS_COUNT             16
+
+#define CRSF_ADDRESS_BROADCAST          0x00
+#define CRSF_ADDRESS_FLIGHT_CONTROLLER  0xC8    //also used as sync byte
+#define CRSF_ADDRESS_RADIO              0xEA
+#define CRSF_ADDRESS_MODULE             0xEE
+
+#define CRSF_FRAMETYPE_BATTERY          0x08
+#define CRSF_FRAMETYPE_BARO_ALTITUDE    0x09
+#define CRSF_FRAMETYPE_LINK_STATISTICS  0x14
+#define CRSF_FRAMETYPE_CHANNELS         0x16
+#define CRSF_FRAMETYPE_FLIGHT_MODE      0x21
+#define CRSF_FRAMETYPE_DEVICE_PING      0x28
+#define CRSF_FRAMETYPE_DEVICE_INFO      0x29
+
+//channel values: 173 = -100%, 992 = 0%, 1811 = 100%. Same as SBUS.
+#define CRSF_CHANNEL_MIN                173
+#define CRSF_CHANNEL_MID                992
+#define CRSF_CHANNEL_MAX                1811
+
+//=====================================================================
+//=====================================================================
+uint8_t HXCRSFCrc8( const uint8_t* data, size_t length );
+
+//=====================================================================
+//=====================================================================
+//Feed received bytes with push(). It returns true when frame with correct crc is available in getFrame().
+//The frame is valid until next push().
+class HXCRSFParser
+{
+private:
+    uint8_t buffer[CRSF_FRAME_SIZE_MAX];
+    uint8_t length;
+
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+
+    void skip( uint8_t count );
+
+public:
+    HXCRSFParser();
+
+    void reset();
+    bool push( uint8_t value );
+
+    const uint8_t* getFrame() const { return this->frame; }
+    uint8_t getType() const { return this->frame[2]; }
+
+    //false if frame does not contain channels
+    bool getChannels( uint16_t* channels ) const;
+
+    //RC transmitter asks for connected devices ?
+    bool isPing() const;
+};
+
+//=====================================================================
+//=====================================================================
+//"Up" is the link from RC transmitter to the model
+typedef struct
+{
+    int8_t upRSSIDbm;       //negative
+    uint8_t upLinkQuality;  //0..100. RC transmitter considers link lost if 0
+    int8_t upSNR;
+    uint8_t txPowerDbm;
+    int8_t downRSSIDbm;     //negative
+    uint8_t downLinkQuality;
+    int8_t downSNR;
+} HXCRSFLinkStatistics;
+
+//Functions below fill buffer of CRSF_FRAME_SIZE_MAX bytes with a frame from module to RC transmitter,
+//and return size of the frame.
+
+uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& stats );
+
+//units: 0.1V, 0.1A
+uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current );
+
+uint8_t HXCRSFBuildAltitude( uint8_t* buffer, int32_t altitudeCm );
+
+//EdgeTX shows up to 13 characters
+uint8_t HXCRSFBuildFlightMode( uint8_t* buffer, const char* text );
+
+//Answer to ping. Without it EdgeTX 2.11+ sends pings instead of channels.
+//EdgeTX shows up to 15 characters
+uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name );

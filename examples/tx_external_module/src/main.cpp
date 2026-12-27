@@ -20,18 +20,23 @@
 
 #include "smartport.h"
 
+#ifdef USE_SPORT
+#include "radioInput.h"
+#endif
+
 #include "modeIdle.h"
 
 #include "hx_channels.h"
 
 #define WDT_TIMEOUT_SECONDS 3  
 
-static HXSBUSDecoder sbusDecoder;
 static HC06Interface externalBTSerial;
 
 #ifdef USE_SPORT  
 SoftwareSerial softwareSerial;
-Smartport sport;
+static RadioInput radioInput;
+#else
+static HXSBUSDecoder sbusDecoder;
 #endif
 
 //=====================================================================
@@ -75,8 +80,8 @@ void onOTAprogress( uint a, uint b )
 HardwareSerial* USBTelemetryOutputInit (int baudRate)
 {
   /*
-  serial0/serial - SBUS
-  serial1 - SPORT
+  serial0/serial - SPORT or CRSF
+  serial1 - SBUS
   serial2 - bt
   softwareserial - usb debug
   */
@@ -97,8 +102,6 @@ void setup()
   esp_task_wdt_add(NULL); //add current thread to WDT watch
 
 #ifdef USE_SPORT  
-  sport.init( &Serial, SPORT_PIN );
-
   softwareSerial.begin( 115200, SWSERIAL_8N1, -1, CP2102_RX_PIN );
   softwareSerial.enableIntTx(true);
   //esp_log_level_set("*", ESP_LOG_DEBUG);    
@@ -113,7 +116,11 @@ void setup()
 
   initLedPin();
 
+#ifdef USE_SPORT
+  radioInput.init( USE_SERIAL1_RX_PIN, SPORT_PIN );
+#else
   sbusDecoder.init(USE_SERIAL1_RX_PIN);
+#endif
 
   setLed(true);
 
@@ -129,6 +136,7 @@ void setup()
   esp_task_wdt_reset();
 }
 
+#ifndef USE_SPORT
 //=====================================================================
 //=====================================================================
 void  getChannelValues( HXSBUSDecoder* sbusDecoder, HXChannels* channelValues )
@@ -140,6 +148,7 @@ void  getChannelValues( HXSBUSDecoder* sbusDecoder, HXChannels* channelValues )
   }
 
 }
+#endif
 
 //=====================================================================
 //=====================================================================
@@ -147,18 +156,16 @@ void loop()
 {
   esp_task_wdt_reset();
 
+#ifdef USE_SPORT
+  radioInput.loop();
+  ModeBase::currentModeHandler->loop( radioInput.getChannels(), &externalBTSerial, radioInput.getSmartport() );
+  radioInput.sendCRSFTelemetry();
+#else
   sbusDecoder.loop();
 
   HXChannels channelValues;
   getChannelValues( &sbusDecoder, &channelValues );
 
-
-#ifdef USE_SPORT
-  ModeBase::currentModeHandler->loop( &channelValues, & externalBTSerial, &sport );
-#else
-  ModeBase::currentModeHandler->loop( &channelValues, & externalBTSerial, NULL );
+  ModeBase::currentModeHandler->loop( &channelValues, &externalBTSerial, NULL );
 #endif  
-
 }
-
-
