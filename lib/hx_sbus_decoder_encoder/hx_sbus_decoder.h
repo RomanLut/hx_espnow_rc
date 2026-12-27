@@ -30,6 +30,7 @@ private:
     HXSBUSPacket lastPacket;
     unsigned long lastPacketTime;
 
+    void processByte( uint8_t incomingByte );
     void parsePacket();
     void dumpPacket() const;
     void resync();
