@@ -94,6 +94,15 @@ HardwareSerial* USBTelemetryOutputInit (int baudRate)
    return &Serial2;
 } 
 
+#ifdef USE_SPORT
+//=====================================================================
+//=====================================================================
+bool CRSFTelemetryHandler( const uint8_t* frame, uint8_t size )
+{
+  return radioInput.sendCRSFFrame( frame, size );
+}
+#endif
+
 //=====================================================================
 //=====================================================================
 void setup()
@@ -129,6 +138,9 @@ void setup()
   SPIFFS.begin(true); //true -> format if mount failed
 
   ModeBase::USBTelemetryOutputInit = &USBTelemetryOutputInit;
+#ifdef USE_SPORT
+  ModeBase::CRSFTelemetryHandler = &CRSFTelemetryHandler;
+#endif
 
   ModeBase::currentModeHandler = &ModeIdle::instance;
   ModeBase::currentModeHandler->start(NULL, &externalBTSerial);

@@ -10,6 +10,7 @@
 #define ELRS_FREQ_COUNT         80      //2400.4MHz + 1MHz * n
 #define ELRS_FREQ_SYNC          40
 #define ELRS_HOPS_COUNT         240
+#define ELRS_PACKET_SIZE        8
 
 //Symbols of the packet: value of up-chirp, or one of these
 #define ELRS_CHIRP_DOWN         1000
@@ -73,9 +74,12 @@ public:
     void changeRate(uint8_t telemetryRatio);
 
     const ELRSTxRate* getRate() const { return this->rate; }
+    uint8_t getTelemetryRatio() const { return this->telemetryRatio; }
 
     //Current slot
     uint8_t getSlot() const { return this->slot; }
+    uint16_t getCrcSeed() const { return this->crcSeed; }
+    bool isFirstOnFrequency() const { return this->slot % this->rate->hop == 0; }
     uint8_t getFrequency() const { return this->hops[this->hopIndex]; }
     bool isTelemetrySlot() const { return this->telemetryRatio && ((this->slot & (this->telemetryRatio - 1)) == 0); }
 

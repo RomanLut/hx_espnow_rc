@@ -18,6 +18,7 @@ ModeBase* ModeBase::currentModeHandler;
 ModeBase::TModeEventHandler ModeBase::eventHandler = NULL;
 ModeBase::TDataflowEventHandler ModeBase::eventDataFlowHandler = NULL;
 ModeBase::TUSBTelemetryOutputInit ModeBase::USBTelemetryOutputInit = NULL;
+ModeBase::TCRSFTelemetryHandler ModeBase::CRSFTelemetryHandler = NULL;
 
 //=====================================================================
 //=====================================================================

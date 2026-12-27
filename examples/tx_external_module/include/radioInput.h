@@ -38,6 +38,7 @@ private:
 
     unsigned long lastTelemetryTime;
     uint8_t telemetryCycle;
+    unsigned long lastFlightModeTime;       //from flight controller
 
     void setProtocol( Protocol protocol );
     void readChannels();
@@ -56,6 +57,9 @@ public:
 
     //Send values which have been set since the last call, if protocol is CRSF. Smartport sends them in its own loop().
     void sendCRSFTelemetry();
+
+    //Send frame of flight controller. Returns false if protocol is not CRSF.
+    bool sendCRSFFrame( const uint8_t* frame, uint8_t size );
 
     Protocol getProtocol() const { return this->protocol; }
 };

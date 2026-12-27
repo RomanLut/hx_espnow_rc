@@ -71,6 +71,10 @@ public:
     typedef HardwareSerial* (*TUSBTelemetryOutputInit) (int baudRate); 
     static TUSBTelemetryOutputInit USBTelemetryOutputInit;
 
+    //CRSF frame for RC transmitter. Returns false if RC transmitter does not use CRSF.
+    typedef bool (*TCRSFTelemetryHandler) ( const uint8_t* frame, uint8_t size );
+    static TCRSFTelemetryHandler CRSFTelemetryHandler;
+
     virtual void start( JsonDocument* json, HC06Interface* externalBTSerial );
 
     virtual void loop(

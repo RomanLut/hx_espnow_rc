@@ -198,7 +198,7 @@ void HXCRSFPort::readData()
     if ( t - this->lastDataTime > CRSF_FRAME_GAP_MS ) this->parser.reset();
     this->lastDataTime = t;
 
-    bool gotFrame = false;
+    int frames = 0;
     bool gotPing = false;
 
     uint8_t buffer[64];
@@ -209,15 +209,16 @@ void HXCRSFPort::readData()
         {
             if ( this->parser.push( buffer[i] ) )
             {
-                gotFrame = true;
+                frames++;
                 gotPing |= this->parser.isPing();
                 this->processFrame();
             }
         }
     }
 
-    //RC transmitter listens after its frame
-    if ( gotFrame && this->connected ) this->answer( gotPing );
+    //RC transmitter listens after its frame.
+    //If this task was delayed and the next frame is already here, it is too late for an answer.
+    if ( ( frames == 1 ) && this->connected ) this->answer( gotPing );
 }
 
 //=====================================================================
@@ -353,13 +354,29 @@ bool HXCRSFPort::getChannels( uint16_t* channels ) const
 
 //=====================================================================
 //=====================================================================
-void HXCRSFPort::setTelemetry( uint8_t slot, const uint8_t* frame, uint8_t size )
+void HXCRSFPort::setTelemetry( const uint8_t* frame, uint8_t size )
 {
-    if ( slot >= CRSF_SLOT_COUNT || size > CRSF_FRAME_SIZE_MAX ) return;
+    if ( size < 4 || size > CRSF_FRAME_SIZE_MAX ) return;
 
     portENTER_CRITICAL( &this->mux );
-    memcpy( this->slots[slot].data, frame, size );
-    this->slots[slot].size = size;
+    int slot = -1;
+    for ( int i = 0; i < CRSF_SLOT_COUNT; i++ )
+    {
+        if ( this->slots[i].size == 0 )
+        {
+            if ( slot < 0 ) slot = i;
+        }
+        else if ( this->slots[i].data[2] == frame[2] )
+        {
+            slot = i;
+            break;
+        }
+    }
+    if ( slot >= 0 )
+    {
+        memcpy( this->slots[slot].data, frame, size );
+        this->slots[slot].size = size;
+    }
     portEXIT_CRITICAL( &this->mux );
 }
 

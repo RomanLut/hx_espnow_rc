@@ -119,6 +119,11 @@ void ESPxWebFlMgr::setBackGroundColor(const String backgroundColor) {
 }
 
 //*****************************************************************************************************
+void ESPxWebFlMgr::setNotice(const String notice) {
+  _notice = notice;
+}
+
+//*****************************************************************************************************
 void ESPxWebFlMgr::fileManagerNotFound(void) {
   String uri = fileManager->uri();
 
@@ -281,6 +286,10 @@ File ESPxWebFlMgr::firstFile(Dir &dir) {
 void ESPxWebFlMgr::fileManagerFileListInsert(void) {
   fileManager->setContentLength(CONTENT_LENGTH_UNKNOWN);
   fileManager->send(200, F("text/html"), String());
+
+  if (_notice.length() > 0) {
+    fileManager->sendContent("<div style=\"padding:8px;color:#FF9966\">" + escapeHTMLcontent(_notice) + "</div>");
+  }
 
   fileManager->sendContent(F("<div class=\"cc\"><div class=\"gc\">"));
 

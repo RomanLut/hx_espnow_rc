@@ -6,6 +6,8 @@
 #define LOOP_PAUSE_MS           100     //loop() was not called in time, signal is not lost
 #define TELEMETRY_PERIOD_MS     100     //link statistics
 
+#define FLIGHT_MODE_TIMEOUT_MS  5000
+
 #define CRSF_DEVICE_NAME        "HX ESPNOW RC"
 
 //=====================================================================
@@ -17,6 +19,7 @@ RadioInput::RadioInput()
     this->lastLoopTime = 0;
     this->lastTelemetryTime = 0;
     this->telemetryCycle = 0;
+    this->lastFlightModeTime = millis() - FLIGHT_MODE_TIMEOUT_MS;
 }
 
 //=====================================================================
@@ -160,17 +163,18 @@ void RadioInput::sendCRSFTelemetry()
         memset( &stats, 0, sizeof( stats ) );
         stats.upLinkQuality = value > 100 ? 100 : value;
         if ( this->sport.takeSportValue( SVI_RX_RSSI_DBM, &value ) ) stats.upRSSIDbm = negativeDbm( value );
+        stats.upRSSI2Dbm = stats.upRSSIDbm;
         if ( this->sport.takeSportValue( SVI_RX_SNR, &value ) ) stats.upSNR = (int8_t)value;
         if ( this->sport.takeSportValue( SVI_R9_PWR_ID, &value ) ) stats.txPowerDbm = value;
         if ( this->sport.takeSportValue( SVI_RSSI_DBM, &value ) ) stats.downRSSIDbm = negativeDbm( value );
         if ( this->sport.takeSportValue( SVI_RX_RSSI, &value ) ) stats.downLinkQuality = value > 100 ? 100 : value;
         if ( this->sport.takeSportValue( SVI_SNR, &value ) ) stats.downSNR = (int8_t)value;
-        this->crsfPort.setTelemetry( CRSF_SLOT_LINK_STATISTICS, frame, HXCRSFBuildLinkStatistics( frame, stats ) );
+        this->crsfPort.setTelemetry( frame, HXCRSFBuildLinkStatistics( frame, stats ) );
     }
 
     if ( this->sport.takeSportValue( SVI_ALTITUDE, &value ) )
     {
-        this->crsfPort.setTelemetry( CRSF_SLOT_ALTITUDE, frame, HXCRSFBuildAltitude( frame, (int32_t)value ) );
+        this->crsfPort.setTelemetry( frame, HXCRSFBuildAltitude( frame, (int32_t)value ) );
     }
 
     //slow values, twice per second
@@ -184,10 +188,11 @@ void RadioInput::sendCRSFTelemetry()
         if ( haveA1 || haveA2 || haveVFAS )
         {
             uint16_t voltage = haveVFAS ? value / 10 : haveA1 ? a1 : 0;
-            this->crsfPort.setTelemetry( CRSF_SLOT_BATTERY, frame, HXCRSFBuildBattery( frame, voltage, haveA2 ? a2 : 0 ) );
+            this->crsfPort.setTelemetry( frame, HXCRSFBuildBattery( frame, voltage, haveA2 ? a2 : 0 ) );
         }
 
-        if ( this->sport.takeSportValue( SVI_PROFILE_ID, &value ) )
+        //flight mode of flight controller is shown instead of the profile
+        if ( this->sport.takeSportValue( SVI_PROFILE_ID, &value ) && ( millis() - this->lastFlightModeTime >= FLIGHT_MODE_TIMEOUT_MS ) )
         {
             char text[16];
             if ( value < 255 )
@@ -198,7 +203,18 @@ void RadioInput::sendCRSFTelemetry()
             {
                 strcpy( text, "No profile" );
             }
-            this->crsfPort.setTelemetry( CRSF_SLOT_FLIGHT_MODE, frame, HXCRSFBuildFlightMode( frame, text ) );
+            this->crsfPort.setTelemetry( frame, HXCRSFBuildFlightMode( frame, text ) );
         }
     }
+}
+
+//=====================================================================
+//=====================================================================
+bool RadioInput::sendCRSFFrame( const uint8_t* frame, uint8_t size )
+{
+    if ( this->protocol != PROTOCOL_CRSF ) return false;
+
+    if ( frame[2] == CRSF_FRAMETYPE_FLIGHT_MODE ) this->lastFlightModeTime = millis();
+    this->crsfPort.setTelemetry( frame, size );
+    return true;
 }

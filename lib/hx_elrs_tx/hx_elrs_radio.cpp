@@ -9,15 +9,43 @@
 #include <esp_netif.h>
 #include <esp_timer.h>
 #include <math.h>
+#include <new>
 #include <soc/soc.h>
 #include <soc/rtc.h>
 #include <soc/dport_access.h>
 
 #define ELRS_CPU_MHZ        240
+#define ELRS_IDLE_US        2500        //do not wait in a loop if there is more time before the packet
 
 #define ELRS_TASK_CORE      0
 #define ELRS_TASK_PRIORITY  19
 #define ELRS_TASK_STACK     4096
+
+//less than the task of CRSF port, more than Arduino loop()
+#define ELRS_RECEIVE_TASK_CORE      1
+#define ELRS_RECEIVE_TASK_PRIORITY  5
+#define ELRS_RECORD_TASK_PRIORITY   15      //while recording: filter has only 40us of spare time, so other tasks have to wait
+#define ELRS_RECEIVE_TASK_STACK     4096
+
+//Receiver answers this time plus 3/4 of a symbol after the end of the packet. It was measured with SX1280 receiver at all rates.
+#define TELEMETRY_DELAY_US      375
+#define TELEMETRY_LEAD          60      //samples to record before the first sync chirp
+#define TELEMETRY_TAIL          20
+#define TELEMETRY_MISSED_SEARCH 4       //packets, then search around the known time
+#define TELEMETRY_MISSED_MAX    12      //packets, then forget the time
+#define TELEMETRY_TIMEOUT_MS    3000
+#define TELEMETRY_HISTORY       25      //packets, for link quality
+
+//Gain of the receiver, 1dB per step. With gain above 65 noise of the antenna is seen.
+//Recording is overloaded at level of 80dB. RSSI = level - gain - 60.
+#define GAIN_MIN        4
+#define GAIN_MAX        68
+#define LEVEL_TARGET    62
+#define LEVEL_PLAY      6
+#define LEVEL_OVERLOAD  74
+#define RSSI_ZERO       60
+
+static const uint8_t searchGains[] = { GAIN_MAX, GAIN_MAX, 41, 14 };   //most of the time - for a weak signal
 
 //Registers of the radio. They are not documented, see ESP-IDF libphy.a.
 #define REG_TONE            0x3ff460b8u     //bit 29: 12-bit mode, bit 18: enable, 17:10 minus attenuation, 9:0 frequency / 156.25kHz
@@ -105,11 +133,27 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) playSymbols(const uint16_t* 
 
 //=====================================================================
 //=====================================================================
-static void tune(int frequency, int trimPpm)
+//offset is in 1/1024MHz
+static void tune(int mhz, int offset, int trimPpm)
+{
+    const int xtal = rtc_clk_xtal_freq_get();
+    rom_set_rf_freq_offset(xtal == 26 ? 1 : xtal == 24 ? 2 : 0, mhz, offset + trimPpm * 2440 * 1024 / 1000000);
+}
+
+//=====================================================================
+//=====================================================================
+static void tuneTransmitter(int frequency, int trimPpm)
 {
     //Synthesizer is 2.4MHz below the channel, tone generator adds 2.4MHz
-    const int xtal = rtc_clk_xtal_freq_get();
-    rom_set_rf_freq_offset(xtal == 26 ? 1 : xtal == 24 ? 2 : 0, 2398 + frequency, trimPpm * 2440 * 1024 / 1000000);     //offset is in 1/1024MHz
+    tune(2398 + frequency, 0, trimPpm);
+}
+
+//=====================================================================
+//=====================================================================
+static void tuneReceiver(int frequency, int trimPpm)
+{
+    //4MHz (1/4 of the sampling rate) below the channel
+    tune(2396 + frequency, 410, trimPpm);
 }
 
 //=====================================================================
@@ -129,6 +173,12 @@ ELRSTxRadio::ELRSTxRadio()
     this->haveChannels = false;
     this->channelsTime = 0;
     memset(&this->stats, 0, sizeof(this->stats));
+    this->telemetryEnabled = false;
+    this->receiveTask = NULL;
+    this->receiveTaskRunning = false;
+    this->receiveBusy = false;
+    this->decoder = NULL;
+    memset(&this->telemetry, 0, sizeof(this->telemetry));
 }
 
 //=====================================================================
@@ -154,7 +204,19 @@ bool ELRSTxRadio::startPhy()
 
     esp_netif_init();
     esp_event_loop_create_default();
-    const wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+    wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+    //packets are not used, so save memory
+    config.static_rx_buf_num = 2;
+    config.dynamic_rx_buf_num = 2;
+    config.tx_buf_type = 1;
+    config.static_tx_buf_num = 0;
+    config.dynamic_tx_buf_num = 1;
+    config.cache_tx_buf_num = 0;
+    config.mgmt_sbuf_num = 6;
+    config.ampdu_rx_enable = 0;
+    config.ampdu_tx_enable = 0;
+    config.amsdu_tx_enable = 0;
+    config.nvs_enable = 0;
     if (esp_wifi_init(&config) != ESP_OK) return false;
     if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK) return false;
     if (esp_wifi_set_mode(WIFI_MODE_NULL) != ESP_OK) return false;
@@ -213,11 +275,25 @@ bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, 
         this->powerCode = p.code;
         found = true;
     }
-    if (!found || !startPhy()) return false;
+    if (!found) return false;
+
+    //before Wi-Fi is started: there are no large blocks of memory later
+    if (telemetryRatio) this->allocateReceiver(rate);
+
+    if (!startPhy()) return false;
 
     this->protocol.init(uid, rate, telemetryRatio, hybridSwitches);
     this->protocol.setModelId(this->modelId);
     return this->startTask();
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::allocateReceiver(const ELRSTxRate* rate)
+{
+    if (!ELRSRecorder::allocate(TELEMETRY_LEAD + ELRSLoraDecoder::getLength(rate) + TELEMETRY_TAIL)) return false;
+    if (!this->decoder) this->decoder = new (std::nothrow) ELRSLoraDecoder();
+    return this->decoder != NULL;
 }
 
 //=====================================================================
@@ -244,6 +320,8 @@ bool ELRSTxRadio::startTask()
     this->getStats(NULL, true);
 
     this->stopRequested = false;
+    if (!this->startReceiveTask()) return false;
+
     this->running = true;
     //idle task of the core does not get time regularly
     disableCore0WDT();
@@ -251,6 +329,45 @@ bool ELRSTxRadio::startTask()
     {
         this->task = NULL;
         this->running = false;
+        this->end();
+        return false;
+    }
+    return true;
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::startReceiveTask()
+{
+    const ELRSTxRate* rate = this->protocol.getRate();
+    const int ratio = this->protocol.getTelemetryRatio();
+
+    this->receiveBusy = false;
+    this->downlink.reset();
+    memset(&this->telemetry, 0, sizeof(this->telemetry));
+    this->gain = searchGains[0];
+    this->missed = 0;
+    this->history = 0;
+    this->historyCount = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        this->timeKnown[i] = false;
+        this->timeMissed[i] = 0;
+    }
+    this->freqKnown = false;
+    this->connectionTimeoutMs = max(TELEMETRY_TIMEOUT_MS, 6 * ratio * rate->interval / 1000);
+
+    this->telemetryEnabled = ratio && this->allocateReceiver(rate);
+    if (!this->telemetryEnabled) return true;
+
+    this->decoder->init(rate, this->protocol.isInverted(), this->trimPpm);
+    ELRSRecorder::setInverted(this->protocol.isInverted());
+
+    this->receiveTaskRunning = true;
+    if (xTaskCreatePinnedToCore(receiveTaskProc, "elrs_rx", ELRS_RECEIVE_TASK_STACK, this, ELRS_RECORD_TASK_PRIORITY, &this->receiveTask, ELRS_RECEIVE_TASK_CORE) != pdPASS)
+    {
+        this->receiveTask = NULL;
+        this->receiveTaskRunning = false;
         return false;
     }
     return true;
@@ -260,11 +377,19 @@ bool ELRSTxRadio::startTask()
 //=====================================================================
 void ELRSTxRadio::end()
 {
-    if (!this->task) return;
     this->stopRequested = true;
-    while (this->running) delay(1);
-    this->task = NULL;
-    enableCore0WDT();
+    if (this->task)
+    {
+        while (this->running) delay(1);
+        this->task = NULL;
+        enableCore0WDT();
+    }
+    if (this->receiveTask)
+    {
+        xTaskNotifyGive(this->receiveTask);
+        while (this->receiveTaskRunning) delay(1);
+        this->receiveTask = NULL;
+    }
 }
 
 //=====================================================================
@@ -333,13 +458,21 @@ void ELRSTxRadio::run()
     const uint32_t fraction = REG_READ(REG_TONE_FRACTION);
     const uint32_t toneOff = DPORT_REG_READ(REG_TONE) & ~TONE_ENABLE;
 
+    if (this->telemetryEnabled && !ELRSRecorder::installInterrupt()) this->telemetryEnabled = false;
+
     int tuned = -1;
     bool txOn = false;
+    bool wasConnected = false;
     uint32_t toneOn = 0;
     uint32_t at = cycles() + 2000 * ELRS_CPU_MHZ;
 
     while (!this->stopRequested)
     {
+        const bool telemetrySlot = this->protocol.isTelemetrySlot();
+
+        //the packet is built just before it is sent, so channels are not outdated
+        while (!telemetrySlot && ((int32_t)(at - cycles()) > ELRS_IDLE_US * ELRS_CPU_MHZ)) vTaskDelay(1);
+
         const uint32_t begin = cycles();
 
         uint16_t values[ELRS_CHANNELS_COUNT];
@@ -348,17 +481,28 @@ void ELRSTxRadio::run()
         const bool valid = this->haveChannels && (millis() - this->channelsTime < ELRS_CHANNELS_TIMEOUT_MS);
         portEXIT_CRITICAL(&this->mux);
 
-        if (!valid || this->protocol.isTelemetrySlot())
+        const bool connected = this->isConnected();
+        if (wasConnected && !connected) this->resetConnection();
+        wasConnected = connected;
+
+        if (!valid || telemetrySlot)
         {
-            //telemetry is not received yet
             if (txOn)
             {
                 ram_txcal_work_mode();
                 DPORT_REG_WRITE(REG_CONVERTER, converter);
                 txOn = false;
             }
-            vTaskDelay(1);
-            while (!valid && ((int32_t)(at - cycles()) > 0)) vTaskDelay(1);
+            if (valid && this->telemetryEnabled)
+            {
+                this->recordTelemetry(at, interval);
+                tuned = -1;
+            }
+            else
+            {
+                vTaskDelay(1);
+                while (!valid && ((int32_t)(at - cycles()) > 0)) vTaskDelay(1);
+            }
             portENTER_CRITICAL(&this->mux);
             this->stats.silentSlots++;
             portEXIT_CRITICAL(&this->mux);
@@ -368,7 +512,7 @@ void ELRSTxRadio::run()
             const int frequency = this->protocol.getFrequency();
             if (frequency != tuned)
             {
-                tune(frequency, this->trimPpm);
+                tuneTransmitter(frequency, this->trimPpm);
                 tuned = frequency;
             }
             const uint32_t tuneEnd = cycles();
@@ -384,7 +528,7 @@ void ELRSTxRadio::run()
             const uint32_t setupEnd = cycles();
 
             uint8_t packet[8];
-            const bool sync = this->protocol.buildPacket(packet, values, this->powerCode, false, false, millis());
+            const bool sync = this->protocol.buildPacket(packet, values, this->powerCode, this->downlink.getAck(), connected, millis());
             const int count = this->protocol.encode(packet, this->symbols);
             const uint32_t buildEnd = cycles();
 
@@ -431,6 +575,239 @@ void ELRSTxRadio::run()
     if (txOn) ram_txcal_work_mode();
     REG_WRITE(REG_TONE_FRACTION, fraction);
     DPORT_REG_WRITE(REG_CONVERTER, converter);
+}
+
+//=====================================================================
+//=====================================================================
+//slotCycle: start of telemetry slot. Receiver has started its packet earlier: right after the previous packet.
+bool ELRSTxRadio::recordTelemetry(uint32_t slotCycle, uint32_t interval)
+{
+    if (this->receiveBusy)
+    {
+        portENTER_CRITICAL(&this->mux);
+        this->stats.telemetrySkipped++;
+        portEXIT_CRITICAL(&this->mux);
+        return false;
+    }
+
+    const ELRSTxRate* rate = this->protocol.getRate();
+    const int preamble = rate->preamble * (2 << rate->sf);
+    const int length = ELRSLoraDecoder::getLength(rate);
+    this->receiveAfterHop = this->protocol.isFirstOnFrequency() ? 1 : 0;
+    //the packet, 3/4 of a symbol, and preamble of the answer
+    const float samples = 2 * preamble + length + (3 << rate->sf) / 2 + this->telemetry.timeOffset[this->receiveAfterHop];
+
+    tuneReceiver(this->protocol.getFrequency(), this->trimPpm);
+    ELRSRecorder::startReceiver(this->gain);
+
+    this->receiveSlot = this->protocol.getSlot();
+    this->receiveCycle = slotCycle - interval + TELEMETRY_DELAY_US * ELRS_CPU_MHZ + (int32_t)(samples * ELRS_RECORDER_CYCLES_PER_SAMPLE);
+
+    this->receiveBusy = true;
+    ELRSRecorder::prepare(TELEMETRY_LEAD + length + TELEMETRY_TAIL);
+    xTaskNotifyGive(this->receiveTask);
+    return ELRSRecorder::record(this->receiveCycle - (int32_t)(TELEMETRY_LEAD * ELRS_RECORDER_CYCLES_PER_SAMPLE));
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxRadio::receiveTaskProc(void* param)
+{
+    ELRSTxRadio* radio = (ELRSTxRadio*)param;
+    while (true)
+    {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (radio->receiveBusy)
+        {
+            radio->receive();
+            radio->receiveBusy = false;
+            vTaskPrioritySet(NULL, ELRS_RECORD_TASK_PRIORITY);
+        }
+        if (radio->stopRequested) break;
+    }
+    radio->receiveTaskRunning = false;
+    vTaskDelete(NULL);
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::checkTelemetry(const uint8_t* packet, void* context)
+{
+    const ELRSTxRadio* radio = (const ELRSTxRadio*)context;
+    return ELRSDownlink::isValid(packet, radio->protocol.getCrcSeed(), radio->receiveSlot);
+}
+
+//=====================================================================
+//=====================================================================
+//Core 1. Decodes one telemetry packet while it is being recorded.
+void ELRSTxRadio::receive()
+{
+    const int count = ELRSRecorder::filter();
+    vTaskPrioritySet(NULL, ELRS_RECEIVE_TASK_PRIORITY);
+    const uint32_t begin = micros();
+    const ELRSTxRate* rate = this->protocol.getRate();
+    const int16_t* iq = ELRSRecorder::getSamples();
+
+    ELRSLoraResult result;
+    bool ok = false;
+    float level = 0;
+    float expected = 0;
+    if (count > 0)
+    {
+        expected = (int32_t)(this->receiveCycle - ELRSRecorder::getStartCycle()) / ELRS_RECORDER_CYCLES_PER_SAMPLE;
+
+        const bool known = this->timeKnown[this->receiveAfterHop] && (this->timeMissed[this->receiveAfterHop] < TELEMETRY_MISSED_SEARCH);
+        //Receiver answers by its own timer. After connection the timer is adjusted, and the answer moves by up to 1/3 of a symbol.
+        const float window = known ? (3 << rate->sf) / 4 : 1 << rate->sf;
+        //Time error above one half of a symbol can not be distinguished from frequency offset, so try several times.
+        const float step = known ? 0 : 0.75f * (1 << rate->sf);
+        for (int i = 0; (i < (known ? 1 : 3)) && !ok; i++)
+        {
+            const float t = expected + (i == 1 ? -step : i == 2 ? step : 0);
+            ok = this->decoder->decode(iq, count, t, window, this->telemetry.freqOffset, (i == 0) && this->freqKnown && this->timeKnown[this->receiveAfterHop], checkTelemetry, this, &result) &&
+                checkTelemetry(result.packet, this) && ELRSLoraDecoder::isSure(result);
+        }
+
+        //power of the beginning of the packet
+        const int from = max(0, (int)expected);
+        const int to = min(count, from + ELRSLoraDecoder::getDataStart(rate));
+        float sum = 1;
+        int n = 1;
+        for (int i = from; i < to; i += 5, n++)
+        {
+            const float a = iq[2 * i];
+            const float b = iq[2 * i + 1];
+            sum += a * a + b * b;
+        }
+        level = 10 * log10f(sum / n);
+    }
+
+    const int usedGain = this->gain;
+    const uint32_t us = micros() - begin;
+
+    portENTER_CRITICAL(&this->mux);
+    this->stats.telemetrySlots++;
+    if (count <= 0) this->stats.telemetryLost++;
+    if (count > 0)
+    {
+        this->history = (this->history << 1) | (ok ? 1 : 0);
+        if (this->historyCount < TELEMETRY_HISTORY) this->historyCount++;
+    }
+    this->stats.decodeMaxUs = max(this->stats.decodeMaxUs, us);
+    this->telemetry.level = level;
+    this->telemetry.gain = usedGain;
+    if (ok)
+    {
+        this->stats.telemetryPackets++;
+        this->downlink.process(result.packet);
+        this->lastTelemetryTime = millis();
+        this->telemetry.connected = true;
+        this->telemetry.downRssi = constrain((int)lrintf(level) - usedGain - RSSI_ZERO, -120, -5);
+        this->telemetry.timeOffset[this->receiveAfterHop] += (result.time - expected) * (this->timeKnown[this->receiveAfterHop] && (this->timeMissed[this->receiveAfterHop] < TELEMETRY_MISSED_SEARCH) ? 0.25f : 1.0f);
+        this->telemetry.freqOffset += (result.freqOffset - this->telemetry.freqOffset) * (this->freqKnown ? 0.125f : 1.0f);
+        this->timeKnown[this->receiveAfterHop] = true;
+        this->timeMissed[this->receiveAfterHop] = 0;
+        this->freqKnown = true;
+    }
+    else if ((count > 0) && (++this->timeMissed[this->receiveAfterHop] >= TELEMETRY_MISSED_MAX))
+    {
+        const int other = 1 - this->receiveAfterHop;
+        this->timeMissed[this->receiveAfterHop] = 0;
+        this->timeKnown[this->receiveAfterHop] = false;
+        this->telemetry.timeOffset[this->receiveAfterHop] = this->timeKnown[other] ? this->telemetry.timeOffset[other] : 0;
+    }
+    portEXIT_CRITICAL(&this->mux);
+
+    if (ok)
+    {
+        const float chips = 1 << rate->sf;
+        const float snr = result.score > 1.01f ? 10 * log10f((result.score - 1) / (chips - result.score + 1)) : -20;
+        this->telemetry.downSnr = constrain((int)lrintf(snr), -20, 20);
+    }
+
+    if (count > 0) this->updateGain(ok, level);
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxRadio::updateGain(bool ok, float level)
+{
+    int value = this->gain;
+    if (ok)
+    {
+        this->missed = 0;
+        const int error = (int)lrintf(level) - LEVEL_TARGET;
+        if (abs(error) > LEVEL_PLAY) value -= error;
+    }
+    else
+    {
+        this->missed++;
+        if (!this->isConnected())
+        {
+            value = searchGains[this->missed % sizeof(searchGains)];
+        }
+        else if (level > LEVEL_OVERLOAD)
+        {
+            value -= 20;
+        }
+        else if (this->missed % (level < LEVEL_TARGET - LEVEL_PLAY ? 3 : 6) == 0)
+        {
+            value += 6;
+        }
+    }
+    this->gain = constrain(value, GAIN_MIN, GAIN_MAX);
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::isConnected() const
+{
+    return this->telemetry.connected && (millis() - this->lastTelemetryTime < this->connectionTimeoutMs);
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxRadio::resetConnection()
+{
+    portENTER_CRITICAL(&this->mux);
+    //receiver starts from the beginning after reconnection
+    this->downlink.reset();
+    this->telemetry.connected = false;
+    this->telemetry.freqOffset = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        this->telemetry.timeOffset[i] = 0;
+        this->timeKnown[i] = false;
+        this->timeMissed[i] = 0;
+    }
+    this->freqKnown = false;
+    this->history = 0;
+    this->historyCount = 0;
+    portEXIT_CRITICAL(&this->mux);
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxRadio::getTelemetry(ELRSTelemetryState* result)
+{
+    portENTER_CRITICAL(&this->mux);
+    *result = this->telemetry;
+    if (this->protocol.isInverted()) result->freqOffset = -result->freqOffset;
+    result->connected = this->isConnected();
+    result->haveUplink = this->downlink.getStatistics(&result->uplink);
+    const uint32_t mask = (1u << TELEMETRY_HISTORY) - 1;
+    result->downLinkQuality = this->historyCount ? 100 * __builtin_popcount(this->history & mask) / this->historyCount : 0;
+    portEXIT_CRITICAL(&this->mux);
+}
+
+//=====================================================================
+//=====================================================================
+int ELRSTxRadio::takeTelemetryFrame(uint8_t* buffer)
+{
+    portENTER_CRITICAL(&this->mux);
+    const int size = this->downlink.takeFrame(buffer);
+    portEXIT_CRITICAL(&this->mux);
+    return size;
 }
 
 #endif

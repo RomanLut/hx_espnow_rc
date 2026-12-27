@@ -8,11 +8,7 @@
 #include "hx_crsf_protocol.h"
 
 //Telemetry frames waiting to be sent. The newest frame of each type is kept.
-#define CRSF_SLOT_LINK_STATISTICS   0
-#define CRSF_SLOT_BATTERY           1
-#define CRSF_SLOT_ALTITUDE          2
-#define CRSF_SLOT_FLIGHT_MODE       3
-#define CRSF_SLOT_COUNT             4
+#define CRSF_SLOT_COUNT             8
 
 #define CRSF_FAILSAFE_MS            200     //no channels
 #define CRSF_LOST_MS                1000    //no frames: search for baudrate again
@@ -92,7 +88,8 @@ public:
     //returns false if channels were not received yet
     bool getChannels( uint16_t* channels ) const;
 
-    void setTelemetry( uint8_t slot, const uint8_t* frame, uint8_t size );
+    //Frame is dropped if there are too many frames waiting
+    void setTelemetry( const uint8_t* frame, uint8_t size );
 };
 
 #endif

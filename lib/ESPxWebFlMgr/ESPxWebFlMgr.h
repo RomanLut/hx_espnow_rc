@@ -78,6 +78,7 @@ class ESPxWebFlMgr {
     String _SysFileStartPattern = "/.";
     File fsUploadFile;
     String _backgroundColor = "black";
+    String _notice;
 
     void fileManagerNotFound(void);
     String dispIntDotted(size_t i);
@@ -126,6 +127,9 @@ class ESPxWebFlMgr {
     // This must be called before the webpage is loaded in the browser...
     // must be a valid css color name, see https://en.wikipedia.org/wiki/Web_colors
     void setBackGroundColor(const String backgroundColor);
+
+    // plain text above the list of files
+    void setNotice(const String notice);
 
     void setViewSysFiles(bool vsf);
     bool getViewSysFiles(void);

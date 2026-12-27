@@ -34,11 +34,48 @@ After the first connection, receiver stays on its packet rate until power off. I
 
 **elrs_telemetry** - `"STD"` (default), `"OFF"` or `2`, `4`, `8`, `16`, `32`, `64`, `128`. Every n-th packet is replaced with a pause for telemetry of the receiver. `"STD"` is 1:128 at 500 Hz, 1:64 at 250 Hz, 1:32 at 150 Hz and 1:16 at 50 Hz.
 
-*Note: Telemetry from the receiver is not decoded yet. RSSI and other sensors are not available in RC controller.*
+Use `4` or `2` for faster update of sensors. Less packets are left for channels then: `2` leaves one half.
 
 **elrs_model_id** - `0`...`63`, enables model match: receiver outputs channels only if its Model ID is the same. Disabled by default.
 
-**elrs_frequency_trim** - correction of ESP32 crystal, ppm, `-100`...`100`, default `0`. Usually not required. Try `-30` and `30` if the receiver does not connect, or connects at short distance only.
+**elrs_frequency_trim** - correction of ESP32 crystal, ppm, `-100`...`100`, default `0`. Usually not required, see below.
+
+# Frequency correction
+
+The transmitter measures the difference between its frequency and the frequency of the receiver. To see the recommended correction:
+
+1. Connect to the receiver and wait for a minute or longer.
+2. Without powering off the transmitter, select profile 10 (Configuration mode) and open the web page.
+3. Recommended value of **elrs_frequency_trim** is shown above the list of files. Add it to the profile.
+
+The link works while the difference is below about 50 ppm. Smaller difference leaves more reserve. Drift from heating is about 5 ppm, so it is not compensated automatically.
+
+If the receiver does not connect at all, try `-40` and `40`.
+
+# Telemetry
+
+RC controller with CRSF protocol gets all sensors of the flight controller and link statistics, like with ordinary ExpressLRS module:
+
+| CRSF sensor | Value |
+|---|---|
+| **1RSS**, **2RSS**, **RQly**, **RSNR** | Signal of transmitter at the receiver, dBm, %, dB |
+| **ANT** | Active antenna of the receiver |
+| **RFMD** | Packet rate |
+| **TPWR** | Transmitter power |
+| **TRSS**, **TQly**, **TSNR** | Signal of receiver at the transmitter. Measured by ESP32, **TRSS** is approximate |
+
+RC controller with SBUS protocol and S.Port gets:
+
+| S.Port sensor | Value |
+|---|---|
+| **RSSI** | Link quality at the receiver, % |
+| **RXSS**, **RXSN** | Signal of transmitter at the receiver, dBm, dB |
+| **TRSS**, **RXSI**, **SNR** | Signal of receiver at the transmitter, dBm, %, dB |
+| **VFAS** | Battery voltage |
+| **A2** | Battery current, 0.1A. 25.5A max |
+| **Alt** | Altitude |
+
+CRSF frames of the flight controller are also sent to Bluetooth module and USB serial, if they are enabled.
 
 # Channels
 

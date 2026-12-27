@@ -172,11 +172,11 @@ uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& 
 {
     uint8_t* p = buffer + 3;
     *p++ = (uint8_t)stats.upRSSIDbm;
-    *p++ = (uint8_t)stats.upRSSIDbm;     //second antenna
+    *p++ = (uint8_t)stats.upRSSI2Dbm;
     *p++ = stats.upLinkQuality;
     *p++ = (uint8_t)stats.upSNR;
-    *p++ = 0;                            //active antenna
-    *p++ = 0;                            //packet rate index
+    *p++ = stats.antenna;
+    *p++ = stats.rate;
     *p++ = powerIndex( stats.txPowerDbm );
     *p++ = (uint8_t)stats.downRSSIDbm;
     *p++ = stats.downLinkQuality;
@@ -215,6 +215,51 @@ uint8_t HXCRSFBuildAltitude( uint8_t* buffer, int32_t altitudeCm )
 
     uint8_t* p = put16( buffer + 3, value );
     return finishFrame( buffer, CRSF_FRAMETYPE_BARO_ALTITUDE, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
+static uint16_t get16( const uint8_t* p )
+{
+    return ( (uint16_t)p[0] << 8 ) | p[1];
+}
+
+//=====================================================================
+//=====================================================================
+bool HXCRSFParseBattery( const uint8_t* frame, uint16_t* voltage, uint16_t* current )
+{
+    if ( ( frame[2] != CRSF_FRAMETYPE_BATTERY ) || ( frame[1] < 6 ) ) return false;
+    *voltage = get16( frame + 3 );
+    *current = get16( frame + 5 );
+    return true;
+}
+
+//=====================================================================
+//=====================================================================
+bool HXCRSFParseAltitude( const uint8_t* frame, int32_t* altitudeCm )
+{
+    if ( ( frame[2] == CRSF_FRAMETYPE_GPS ) && ( frame[1] >= 17 ) )
+    {
+        //latitude, longitude, speed, heading, altitude in m + 1000m, satellites
+        *altitudeCm = ( (int32_t)get16( frame + 15 ) - 1000 ) * 100;
+        return true;
+    }
+
+    if ( ( frame[2] == CRSF_FRAMETYPE_BARO_ALTITUDE ) && ( frame[1] >= 4 ) )
+    {
+        uint16_t value = get16( frame + 3 );
+        *altitudeCm = value & 0x8000 ? (int32_t)( value & 0x7FFF ) * 100 : ( (int32_t)value - 10000 ) * 10;
+        return true;
+    }
+
+    return false;
+}
+
+//=====================================================================
+//=====================================================================
+bool HXCRSFIsFrameValid( const uint8_t* frame, uint8_t size )
+{
+    return ( size >= 4 ) && ( size <= CRSF_FRAME_SIZE_MAX ) && ( frame[1] == size - 2 ) && ( HXCRSFCrc8( frame + 2, size - 3 ) == frame[size - 1] );
 }
 
 //=====================================================================

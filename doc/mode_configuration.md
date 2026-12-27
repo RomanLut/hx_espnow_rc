@@ -15,6 +15,8 @@ After connecting to AP, go to url http://192.168.4.1.
 
 Use file manager to upload, edit, rename, or delete profiles.
 
+After using **ELRS** mode, the page also shows recommended [frequency correction](mode_elrs.md#frequency-correction).
+
 
 # Exploring filesystem using ftp
 

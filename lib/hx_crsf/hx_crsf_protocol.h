@@ -18,6 +18,7 @@
 #define CRSF_ADDRESS_RADIO              0xEA
 #define CRSF_ADDRESS_MODULE             0xEE
 
+#define CRSF_FRAMETYPE_GPS              0x02
 #define CRSF_FRAMETYPE_BATTERY          0x08
 #define CRSF_FRAMETYPE_BARO_ALTITUDE    0x09
 #define CRSF_FRAMETYPE_LINK_STATISTICS  0x14
@@ -77,6 +78,9 @@ typedef struct
     int8_t downRSSIDbm;     //negative
     uint8_t downLinkQuality;
     int8_t downSNR;
+    int8_t upRSSI2Dbm;      //the second antenna of receiver, 0 - no antenna
+    uint8_t antenna;        //0, 1
+    uint8_t rate;           //number of packet rate in ExpressLRS
 } HXCRSFLinkStatistics;
 
 //Functions below fill buffer of CRSF_FRAME_SIZE_MAX bytes with a frame from module to RC transmitter,
@@ -91,6 +95,14 @@ uint8_t HXCRSFBuildAltitude( uint8_t* buffer, int32_t altitudeCm );
 
 //EdgeTX shows up to 13 characters
 uint8_t HXCRSFBuildFlightMode( uint8_t* buffer, const char* text );
+
+//Values from frames of flight controller. Return false if frame does not contain them.
+bool HXCRSFParseBattery( const uint8_t* frame, uint16_t* voltage, uint16_t* current );
+//GPS or altitude frame
+bool HXCRSFParseAltitude( const uint8_t* frame, int32_t* altitudeCm );
+
+//The whole frame: size, crc
+bool HXCRSFIsFrameValid( const uint8_t* frame, uint8_t size );
 
 //Answer to ping. Without it EdgeTX 2.11+ sends pings instead of channels.
 //EdgeTX shows up to 15 characters

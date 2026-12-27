@@ -136,14 +136,22 @@ static void testTelemetry()
 {
     uint8_t b[64];
 
-    HXCRSFLinkStatistics s = { -70, 99, 20, 20, -65, 98, -3 };
+    HXCRSFLinkStatistics s = { -70, 99, 20, 20, -65, 98, -3, -80, 1, 27 };
     int size = HXCRSFBuildLinkStatistics( b, s );
     CHECK( frameOk( b, size, 0x14 ) && size == 14 );
     CHECK( (int8_t)b[3] == -70 && b[5] == 99 && (int8_t)b[6] == 20 && b[9] == 3 && (int8_t)b[10] == -65 && b[11] == 98 && (int8_t)b[12] == -3 );
+    CHECK( (int8_t)b[4] == -80 && b[7] == 1 && b[8] == 27 );
+    CHECK( HXCRSFIsFrameValid( b, size ) && !HXCRSFIsFrameValid( b, size - 1 ) );
+    b[5]++;
+    CHECK( !HXCRSFIsFrameValid( b, size ) );
 
     size = HXCRSFBuildBattery( b, 126, 15 );
     CHECK( frameOk( b, size, 0x08 ) && size == 12 );
     CHECK( ( b[3] << 8 | b[4] ) == 126 && ( b[5] << 8 | b[6] ) == 15 );
+    uint16_t voltage, current;
+    int32_t altitude;
+    CHECK( HXCRSFParseBattery( b, &voltage, &current ) && voltage == 126 && current == 15 );
+    CHECK( !HXCRSFParseAltitude( b, &altitude ) );
 
     static const int32_t alt[] = { 0, 100, -5000, 123450, 227660, 227670, 300000, -100000, -200000 };
     for ( int32_t a : alt )
@@ -154,7 +162,13 @@ static void testTelemetry()
         v = v & 0x8000 ? ( v & 0x7FFF ) * 100 : ( v - 10000 ) * 10;
         int32_t expected = a < -100000 ? -100000 : a;
         CHECK( abs( v - expected ) < 100 );
+        CHECK( HXCRSFParseAltitude( b, &altitude ) && altitude == v );
+        CHECK( !HXCRSFParseBattery( b, &voltage, &current ) );
     }
+
+    //GPS, altitude 123m
+    uint8_t gps[] = { 0xEA, 17, 0x02, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 0, 2, 1123 >> 8, 1123 & 0xff, 9, 0 };
+    CHECK( HXCRSFParseAltitude( gps, &altitude ) && altitude == 12300 );
 
     for ( const char* text : { "Profile 1", "Profile 10", "much longer than possible" } )
     {
