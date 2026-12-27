@@ -51,6 +51,10 @@ private:
 
     void initTelemetryOutput( JsonDocument* json, HC06Interface* externalBTSerial );
 
+protected:
+    //shown in telemetry
+    uint8_t txPowerDbm = 20;
+
 public:
     static ModeBase* currentModeHandler;
 

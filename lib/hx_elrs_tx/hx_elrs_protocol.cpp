@@ -45,6 +45,7 @@ void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t te
     memmove(this->uid, uid, 6);
     this->telemetryRatio = telemetryRatio;
     this->hybridSwitches = hybridSwitches;
+    this->modelMask = 0;
     this->crcSeed = (((uint16_t)uid[4] << 8) | uid[5]) ^ (ELRS_VERSION << 8);
 
     this->slot = 0;
@@ -96,7 +97,9 @@ void ELRSTxProtocol::announceRate(const ELRSTxRate* rate)
 //=====================================================================
 void ELRSTxProtocol::changeRate(uint8_t telemetryRatio)
 {
+    const uint8_t mask = this->modelMask;
     this->init(this->uid, this->nextRate, telemetryRatio, this->hybridSwitches);
+    this->modelMask = mask;
 }
 
 //=====================================================================
@@ -160,7 +163,7 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
         packet[3] = announce ? this->nextRate->code : this->rate->code;
         packet[4] = (this->hybridSwitches ? 1 : 0) | (ratioCode << 1);
         packet[5] = this->uid[4];
-        packet[6] = this->uid[5];
+        packet[6] = this->uid[5] ^ this->modelMask;
         this->finishPacket(packet, true);
         if (announce) this->announceCount--;
         return true;

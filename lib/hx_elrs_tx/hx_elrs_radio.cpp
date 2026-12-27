@@ -123,8 +123,11 @@ ELRSTxRadio::ELRSTxRadio()
     this->powerCode = 0;
     this->holdTx = false;
     this->trimPpm = 0;
+    this->modelId = -1;
     this->mux = portMUX_INITIALIZER_UNLOCKED;
     for (int i = 0; i < ELRS_CHANNELS_COUNT; i++) this->channels[i] = 992;
+    this->haveChannels = false;
+    this->channelsTime = 0;
     memset(&this->stats, 0, sizeof(this->stats));
 }
 
@@ -213,6 +216,7 @@ bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, 
     if (!found || !startPhy()) return false;
 
     this->protocol.init(uid, rate, telemetryRatio, hybridSwitches);
+    this->protocol.setModelId(this->modelId);
     return this->startTask();
 }
 
@@ -269,7 +273,29 @@ void ELRSTxRadio::setChannels(const uint16_t* channels)
 {
     portENTER_CRITICAL(&this->mux);
     memcpy(this->channels, channels, sizeof(this->channels));
+    this->haveChannels = true;
+    this->channelsTime = millis();
     portEXIT_CRITICAL(&this->mux);
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxRadio::clearChannels()
+{
+    portENTER_CRITICAL(&this->mux);
+    this->haveChannels = false;
+    portEXIT_CRITICAL(&this->mux);
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::isPowerSupported(int mw)
+{
+    for (const auto& p : POWERS)
+    {
+        if (p.mw == mw) return true;
+    }
+    return false;
 }
 
 //=====================================================================
@@ -316,9 +342,15 @@ void ELRSTxRadio::run()
     {
         const uint32_t begin = cycles();
 
-        if (this->protocol.isTelemetrySlot())
+        uint16_t values[ELRS_CHANNELS_COUNT];
+        portENTER_CRITICAL(&this->mux);
+        memcpy(values, this->channels, sizeof(values));
+        const bool valid = this->haveChannels && (millis() - this->channelsTime < ELRS_CHANNELS_TIMEOUT_MS);
+        portEXIT_CRITICAL(&this->mux);
+
+        if (!valid || this->protocol.isTelemetrySlot())
         {
-            //nothing is received yet
+            //telemetry is not received yet
             if (txOn)
             {
                 ram_txcal_work_mode();
@@ -326,6 +358,7 @@ void ELRSTxRadio::run()
                 txOn = false;
             }
             vTaskDelay(1);
+            while (!valid && ((int32_t)(at - cycles()) > 0)) vTaskDelay(1);
             portENTER_CRITICAL(&this->mux);
             this->stats.silentSlots++;
             portEXIT_CRITICAL(&this->mux);
@@ -350,10 +383,6 @@ void ELRSTxRadio::run()
             }
             const uint32_t setupEnd = cycles();
 
-            uint16_t values[ELRS_CHANNELS_COUNT];
-            portENTER_CRITICAL(&this->mux);
-            memcpy(values, this->channels, sizeof(values));
-            portEXIT_CRITICAL(&this->mux);
             uint8_t packet[8];
             const bool sync = this->protocol.buildPacket(packet, values, this->powerCode, false, false, millis());
             const int count = this->protocol.encode(packet, this->symbols);

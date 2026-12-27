@@ -8,6 +8,7 @@
 #include "modeBLEGamepad.h"
 #include "modeBLEMavlink.h"
 #include "modeKYFPV.h"
+#include "modeELRS.h"
 #include "modeConfig.h"
 
 #include "errorLog.h"
@@ -72,7 +73,7 @@ void ModeBase::loop(
 
     if ( sport != NULL )
     {
-        sport->setR9PWR( 20 );
+        sport->setR9PWR( this->txPowerDbm );
         sport->setProfileId( TXProfileManager::instance.getCurrentProfileIndex()>=0? TXProfileManager::instance.getCurrentProfileIndex() : 255 );
         sport->setDebug1( dt>5000? 5000 : 0 );
 
@@ -132,6 +133,10 @@ void ModeBase::startRequestedProfile( HC06Interface* externalBTSerial )
         else if ( strcmp( modeName, ModeKYFPV::name ) == 0)
         {
             ModeBase::currentModeHandler = &ModeKYFPV::instance;
+        }
+        else if ( strcmp( modeName, ModeELRS::name ) == 0)
+        {
+            ModeBase::currentModeHandler = &ModeELRS::instance;
         }
         else
         {

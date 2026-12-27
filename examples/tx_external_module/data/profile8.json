@@ -1,0 +1,6 @@
+{
+    "transmitter_mode" : "ELRS",
+    "elrs_phrase" : "",
+    "elrs_rate" : 250,
+    "elrs_power" : 100
+}

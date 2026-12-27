@@ -43,6 +43,7 @@ private:
 
     uint8_t telemetryRatio;     //0 - no telemetry, otherwise power of 2, 2...128
     bool hybridSwitches;
+    uint8_t modelMask;
 
     uint8_t slot;               //"nonce" in ExpressLRS
     uint8_t hopIndex;
@@ -61,6 +62,9 @@ public:
 
     void init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, bool hybridSwitches);
     static const ELRSTxRate* findRate(int hz);
+
+    //0...63: only receiver with the same number outputs channels, -1: disabled. Call after init().
+    void setModelId(int id) { this->modelMask = id < 0 ? 0 : ~id & 63; }
 
     //Receiver stays on the rate of its first connection until power off, unless the transmitter announces another one.
     //Call announceRate(), send packets until isAnnounced() returns true, then call changeRate().

@@ -20,6 +20,7 @@
 - [ ] SBUS receiver: SPORT telemetry quering
 - [x] PPM output
 - [x] Mavlink RC
+- [x] external module for Jumper T-Lite: ExpressLRS transmitter mode
 
 
 # hx_espnow_rc
@@ -55,6 +56,8 @@ You can build **transmitter module for RC Controller with External module bay**,
 - transmitter module for Jumpter T-Lite (JR Bay): [/doc/tx_external_module.md](/doc/tx_external_module.md)
 - DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
 - *module for Radiomaster TX16s JR bay [todo]*
+
+The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [/doc/mode_elrs.md](/doc/mode_elrs.md)
 
 ## Receivers
 

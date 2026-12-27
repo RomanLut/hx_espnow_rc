@@ -7,11 +7,14 @@
 
 #include "hx_elrs_protocol.h"
 
+//Nothing is sent if channels were not updated for this time, so receiver goes to failsafe
+#define ELRS_CHANNELS_TIMEOUT_MS    500
+
 typedef struct
 {
     uint32_t packets;
     uint32_t syncPackets;
-    uint32_t silentSlots;       //telemetry
+    uint32_t silentSlots;       //telemetry, or no channels
     uint32_t latePackets;       //not sent, because there was no time left
     uint32_t tuneMaxUs;
     uint32_t setupMaxUs;
@@ -37,9 +40,12 @@ private:
     uint8_t powerCode;
     bool holdTx;
     int trimPpm;
+    int modelId;
 
     portMUX_TYPE mux;
     uint16_t channels[ELRS_CHANNELS_COUNT];
+    bool haveChannels;
+    uint32_t channelsTime;
     ELRSTxRadioStats stats;
 
     uint16_t symbols[ELRS_SYMBOLS_MAX];
@@ -63,14 +69,22 @@ public:
     bool changeRate(int rateHz, uint8_t telemetryRatio);
     bool isRunning() const { return this->running; }
 
-    //CRSF units
+    //CRSF units. Nothing is sent until the first call.
     void setChannels(const uint16_t* channels);
+
+    //Stop sending until the next setChannels()
+    void clearChannels();
 
     //Test: do not switch the transmitter off between packets
     void setHoldTx(bool hold) { this->holdTx = hold; }
 
     //Correction of the crystal, frequency and packet rate. Call before begin().
     void setTrim(int ppm) { this->trimPpm = ppm; }
+
+    //0...63, -1: model match is disabled. Call before begin().
+    void setModelId(int id) { this->modelId = id; }
+
+    static bool isPowerSupported(int mw);
 
     void getStats(ELRSTxRadioStats* result, bool reset);
 };
