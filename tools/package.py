@@ -174,6 +174,8 @@ def render_pages(site):
         (site / name).write_text(page, encoding="utf-8")
     for name in ("aker.css", "site.js"):
         shutil.copy(ROOT / "tools/web" / name, site)
+    for path in (ROOT / "tools/web").glob("*.mp4"):    # background video of index.html
+        shutil.copy(path, site)
     (site / "version.txt").write_text(version + "\n")
     print("site", version)
 

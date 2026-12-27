@@ -32,8 +32,14 @@
 </a>
 
 <header class="hero">
-  <div class="hero-media">
+  <div class="hero-media" style="line-height: 1">
+    <!-- Shown until the video loads, and when there is no video. -->
     <img src="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/ExternalModule.jpg" alt="hx_espnow_rc external module in the JR bay of a Jumper T-Lite" />
+    <!-- Background video: tools/web/hero.mp4 (H.264, no sound, a few MB). It is copied to the site with the pages. -->
+    <video autoplay muted loop playsinline
+           poster="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/ExternalModule.jpg">
+      <source src="hero.mp4" type="video/mp4" />
+    </video>
   </div>
   <div class="hero-top">
     <p class="intro" style="width: 480px">An open source RC link built from cheap ESP32 and ESP8266 boards. 16 channels, telemetry and RSSI over ESP-NOW, with no extra radio chip. The same transmitter also controls ExpressLRS receivers.</p>
@@ -240,12 +246,24 @@
 <script src="site.js"></script>
 <script>
   (function () {
+    var v = document.querySelector('.hero-media video');
+    var source = v && v.querySelector('source');
+    // without the video file the image stays
+    function dropMissing() { if (v && v.networkState === v.NETWORK_NO_SOURCE && v.readyState === 0) v.remove(); }
+    if (source) source.addEventListener('error', dropMissing);
+    window.addEventListener('load', dropMissing);
+    if (v) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+
     var done = false;
     function reveal() { if (!done) { done = true; document.body.classList.add('page-ready'); } }
-    var img = document.querySelector('.hero-media img');
-    if (img && !img.complete) { img.addEventListener('load', reveal); img.addEventListener('error', reveal); } else { reveal(); }
+    if (v && v.readyState < 2) {
+      v.addEventListener('loadeddata', reveal);
+      v.addEventListener('error', reveal);
+    } else {
+      reveal();
+    }
     window.addEventListener('load', reveal);
-    setTimeout(reveal, 2000);
+    setTimeout(reveal, 3000);
   })();
 </script>
 </body>
