@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>hx_espnow_rc — RC link on ESP32 and ESP8266</title>
+<meta name="description" content="Open source remote control for ESP32 and ESP8266: 16 channels, telemetry and RSSI over ESP-NOW, up to 3 km. The same transmitter also controls ExpressLRS receivers." />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="aker.css" />
+<style>
+  body { opacity: 0; transition: opacity .7s ease; }
+  body.page-ready { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { body { opacity: 1 !important; transition: none; } }
+  .hero-media img { object-position: 50% 40%; }
+  .hero-media::after { background: linear-gradient(180deg, rgba(7,7,7,.66) 0%, rgba(7,7,7,.3) 38%, rgba(7,7,7,.22) 60%, rgba(7,7,7,.78) 100%); }
+  .hero-top .intro, .hero-bottom .display { text-shadow: 0 1px 10px rgba(0,0,0,.55); }
+  .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .rx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 40px; }
+  .rx { border: 1px solid var(--mist); border-radius: 8px; padding: 26px; }
+  .rx h3 { font-size: 18px; font-weight: 400; letter-spacing: -0.01em; }
+  .rx p { font-size: 14px; color: var(--pewter); margin-top: 10px; line-height: 1.55; }
+  .rx .meta { font-size: 12px; color: var(--smoke); margin-top: 16px; }
+  @media (max-width: 900px) { .rx-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .rx-grid { grid-template-columns: 1fr; } .hero-top .intro { width: auto !important; } }
+</style>
+</head>
+<body>
+
+<a class="nav-pill" href="https://github.com/RomanLut/hx_espnow_rc" target="_blank" rel="noopener" aria-label="View project on GitHub">
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.7.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.25 10.25 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></svg>
+  <span class="mark">GitHub</span>
+</a>
+
+<header class="hero">
+  <div class="hero-media" style="line-height: 1">
+    <!-- Shown until the video loads, and when there is no video. -->
+    <img src="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/ExternalModule.jpg" alt="hx_espnow_rc external module in the JR bay of a Jumper T-Lite" />
+    <!-- Background video: tools/web/hero.mp4 (H.264, no sound, a few MB). It is copied to the site with the pages. -->
+    <video autoplay muted loop playsinline
+           poster="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/ExternalModule.jpg">
+      <source src="hero.mp4" type="video/mp4" />
+    </video>
+  </div>
+  <div class="hero-top">
+    <p class="intro" style="width: 480px">An open source RC link built from cheap ESP32 and ESP8266 boards. 16 channels, telemetry and RSSI over ESP-NOW, with no extra radio chip. The same transmitter also controls ExpressLRS receivers.</p>
+  </div>
+  <div class="hero-bottom">
+    <div class="display" style="line-height: 1.1; font-family: system-ui; font-weight: 400">hx_espnow<br/>rc</div>
+    <div class="hero-meta">
+      <div class="hero-tags">
+        <span class="tag em" style="border-color: rgba(255, 255, 255, 0.4); color: rgb(255, 255, 255)">16 channels</span>
+        <span class="tag">up to 3 km</span>
+        <span class="tag">two-way telemetry</span>
+        <span class="tag">ESP32 · ESP8266</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn-pill on-dark" href="install.html">Flash from the browser <span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="lead-block reveal">
+      <span class="label">What you get</span>
+      <h2 class="h">A complete RC system from boards that cost a few dollars.</h2>
+    </div>
+    <div class="cardgrid reveal">
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></div>
+        <h3>16 channels</h3>
+        <p>RC channels are sent 50 times a second. The receiver goes to failsafe when the link is lost, and locks to its transmitter until power is off.</p>
+        <div class="meta">50 Hz · failsafe · RSSI</div>
+      </div>
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 7h10l-3-3M17 17H7l3 3"/></svg></div>
+        <h3>Telemetry stream</h3>
+        <p>A transparent, CRC-protected serial stream in both directions carries MAVLink, MSP or S.Port. RSSI and two custom values come on top.</p>
+        <div class="meta">~57 kbit/s down · ~12 kbit/s up</div>
+      </div>
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M2 9a16 16 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
+        <h3>Long range mode</h3>
+        <p>ESP32 long range mode adds about 30 % range. 3.1 km was reached in clear line of sight with a directional antenna.</p>
+        <div class="meta">LR receiver sensitivity −98 dBm</div>
+      </div>
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div>
+        <h3>ExpressLRS mode</h3>
+        <p>The ESP32 transmitter controls ordinary 2.4 GHz ExpressLRS 4.x receivers, with telemetry. The LoRa packets come from the ESP32's own radio. Experimental.</p>
+        <div class="meta">50 – 500 Hz · telemetry · experimental</div>
+      </div>
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div>
+        <h3>Profiles, set from a phone</h3>
+        <p>Ten profiles, picked with channel 16 on the radio. In configuration mode the transmitter opens a settings page for your phone.</p>
+        <div class="meta">SBUS or CRSF input · detected automatically</div>
+      </div>
+      <div class="acard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg></div>
+        <h3>Bluetooth modes</h3>
+        <p>The transmitter can also be a Bluetooth gamepad for simulators, or send RC and MAVLink to a ground station app over Bluetooth.</p>
+        <div class="meta">BLE gamepad · BLE MAVLink</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0;">
+  <div class="wrap">
+    <div class="lead-block reveal">
+      <span class="label">Transmitters</span>
+      <h2 class="h">Plug it into your radio, or build your own.</h2>
+    </div>
+    <div class="fcards reveal">
+      <div class="fcard photo">
+        <img src="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/build19.jpg" alt="External module built from an ESP32 board" loading="lazy" />
+        <div class="fc-inner">
+          <span class="label">JR bay · External module</span>
+          <h3 class="fc-h h" style="font-size:32px;">External module for your radio</h3>
+          <p style="color:rgba(255,255,255,.82);margin-top:14px;max-width:34ch;">An ESP32 board in a JR bay module. It reads SBUS or CRSF from an EdgeTX or OpenTX radio and shows telemetry on its screen.</p>
+          <div class="fc-foot">
+            <a class="btn-text on-dark" href="https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_external_module.md" target="_blank" rel="noopener">Build the module <span class="arr">→</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="fcard photo">
+        <img src="https://github.com/RomanLut/hx_espnow_rc/raw/main/doc/dart47diy.jpg" alt="DIY RC controller next to a foam plane" loading="lazy" />
+        <div class="fc-inner">
+          <span class="label">DIY · Controller</span>
+          <h3 class="fc-h h" style="font-size:32px;">DIY RC controller</h3>
+          <p style="color:rgba(255,255,255,.82);margin-top:14px;max-width:34ch;">A handheld controller around an ESP32, with voice messages and the same profiles as the module.</p>
+          <div class="fc-foot">
+            <a class="btn-text on-dark" href="https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_diy_controller.md" target="_blank" rel="noopener">Build the controller <span class="arr">→</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0;">
+  <div class="wrap">
+    <div class="lead-block reveal">
+      <span class="label">Receivers</span>
+      <h2 class="h">One for every flight controller, servo or ESC.</h2>
+    </div>
+    <div class="rx-grid reveal">
+      <div class="rx">
+        <h3>SBUS</h3>
+        <p>For flight controllers. Telemetry goes back over a serial port.</p>
+        <div class="meta">ESP-01 · D1 mini · ESP32</div>
+      </div>
+      <div class="rx">
+        <h3>MAVLink RC</h3>
+        <p>RC and MAVLink telemetry on one serial port, for INAV and ArduPilot.</p>
+        <div class="meta">ESP-01 · D1 mini · ESP32 · ESP32-CAM · ESP32-S3</div>
+      </div>
+      <div class="rx">
+        <h3>PWM</h3>
+        <p>Servos, ESCs and H-bridge motors driven directly, with low battery protection.</p>
+        <div class="meta">D1 mini</div>
+      </div>
+      <div class="rx">
+        <h3>PPM</h3>
+        <p>For older flight controllers and simulators that take a PPM signal.</p>
+        <div class="meta">D1 mini · ESP32</div>
+      </div>
+    </div>
+    <div class="actions reveal" style="margin-top:40px;">
+      <a class="btn-pill" href="https://github.com/RomanLut/hx_espnow_rc#building-guides" target="_blank" rel="noopener">All building guides <span class="arr">→</span></a>
+    </div>
+  </div>
+</section>
+
+<hr class="hairline" />
+
+<section class="section">
+  <div class="wrap">
+    <div class="lead-block reveal">
+      <span class="label">Pros and cons</span>
+      <h2 class="h">Honest expectations</h2>
+    </div>
+    <div class="split2 reveal">
+      <div class="qcard light">
+        <div class="qh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg> What you get</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg> Boards that cost a few dollars, no extra radio</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg> A fast telemetry stream in both directions</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg> Easy to build into your own ESP32 and ESP8266 projects</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg> One transmitter for ESP-NOW, ExpressLRS and Bluetooth</li>
+        </ul>
+      </div>
+      <div class="qcard dark">
+        <div class="qh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg> What to keep in mind</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg> Wi-Fi noise in the area can halve the range</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg> Meant for line of sight and short flights, not long range</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg> ESP-NOW only talks to hx_espnow_rc receivers</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg> A DIY project: you solder and configure it yourself</li>
+        </ul>
+      </div>
+    </div>
+    <div class="actions reveal" style="margin-top:40px;">
+      <a class="btn-pill" href="https://github.com/RomanLut/hx_espnow_rc#range" target="_blank" rel="noopener">Range test results <span class="arr">→</span></a>
+    </div>
+  </div>
+</section>
+
+<hr class="hairline" />
+
+<section class="section cta">
+  <div class="wrap">
+    <div class="reveal">
+      <span class="label">Version {{VERSION}}</span>
+      <h2 class="h-lg">Build. Flash. Fly.</h2>
+      <p>Flash a transmitter or a receiver from Chrome or Edge on a computer, with no tools to install. Files for other tools are in the releases on GitHub.</p>
+      <div class="actions">
+        <a class="btn-pill fill" href="install.html">Flash from the browser <span class="arr">→</span></a>
+        <a class="btn-pill" href="https://github.com/RomanLut/hx_espnow_rc/releases" target="_blank" rel="noopener">Releases <span class="arr">→</span></a>
+        <a class="btn-pill" href="https://github.com/RomanLut/hx_espnow_rc/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What is new <span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="mark">hx_espnow_rc</div>
+        <p class="fdesc">Open source remote control library and devices for ESP32 and ESP8266.</p>
+      </div>
+      <div class="fcol"><h4>Docs</h4><a href="https://github.com/RomanLut/hx_espnow_rc#building-guides" target="_blank" rel="noopener">Building guides</a><a href="https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_profiles.md" target="_blank" rel="noopener">Profiles</a><a href="https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/mode_elrs.md" target="_blank" rel="noopener">ExpressLRS mode</a></div>
+      <div class="fcol"><h4>Project</h4><a href="https://github.com/RomanLut/hx_espnow_rc" target="_blank" rel="noopener">GitHub repo</a><a href="https://github.com/RomanLut/hx_espnow_rc/releases" target="_blank" rel="noopener">Releases</a><a href="https://github.com/RomanLut/hx_espnow_rc/issues" target="_blank" rel="noopener">Issues</a></div>
+      <div class="fcol"><h4>Firmware</h4><a href="install.html">Flash from the browser</a><a href="https://github.com/RomanLut/hx_espnow_rc/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What is new</a><a href="https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/development.md" target="_blank" rel="noopener">Build from sources</a></div>
+    </div>
+    <div class="footer-bot">
+      <p>© <span data-year>2026</span> Roman Lut · Not affiliated with Espressif or ExpressLRS.</p>
+      <span class="mit">MIT License · transmitter firmware GPL-3.0</span>
+    </div>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script>
+  (function () {
+    var v = document.querySelector('.hero-media video');
+    var source = v && v.querySelector('source');
+    // without the video file the image stays
+    function dropMissing() { if (v && v.networkState === v.NETWORK_NO_SOURCE && v.readyState === 0) v.remove(); }
+    if (source) source.addEventListener('error', dropMissing);
+    window.addEventListener('load', dropMissing);
+    if (v) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+
+    var done = false;
+    function reveal() { if (!done) { done = true; document.body.classList.add('page-ready'); } }
+    if (v && v.readyState < 2) {
+      v.addEventListener('loadeddata', reveal);
+      v.addEventListener('error', reveal);
+    } else {
+      reveal();
+    }
+    window.addEventListener('load', reveal);
+    setTimeout(reveal, 3000);
+  })();
+</script>
+</body>
+</html>

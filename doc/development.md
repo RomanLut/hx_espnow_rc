@@ -37,6 +37,8 @@
  tx_diy_controller - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_diy_controller.md - base project for DIY RC controller
 
 
+ Versions and releases: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/releases.md
+
  See classes reference: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/classes.md
  
 

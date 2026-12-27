@@ -86,7 +86,7 @@ void ModeXiroMini::start( JsonDocument* json, HC06Interface* externalBTSerial )
     HXRCLOG.println(WiFi.softAPIP());
 
     //station part
-    WiFi.begin( (*profile)["drone_name"] | "XPLORER_Mini_0b4a41", (*profile)["drone_password"] | "XIRO1234");    
+    WiFi.begin( (*profile)["drone"] | (*profile)["drone_name"] | "XPLORER_Mini_0b4a41", (*profile)["drone_password"] | "XIRO1234");    
 
     delay(1000);
 

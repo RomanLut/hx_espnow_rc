@@ -1,6 +1,9 @@
 #include "hx_sbus_decoder.h"
 
 #define SYNC_COUNT  5
+
+//UART buffer is 256 bytes. Process a bit more in one call, but never stay in the loop while new data arrives.
+#define MAX_BYTES_PER_LOOP  384
 //=====================================================================
 //=====================================================================
 HXSBUSDecoder::HXSBUSDecoder()
@@ -36,11 +39,33 @@ void HXSBUSDecoder::init(int gpio )
 //=====================================================================
 void HXSBUSDecoder::loop()
 {
-    bool reuse = false;
-    uint8_t incomingByte;
-    while (Serial1.available() > 0 || reuse) 
+    int total = 0;
+    while ( total < MAX_BYTES_PER_LOOP )
     {
-        if ( !reuse ) incomingByte = Serial1.read();
+#if defined (ESP32)
+        //Do not read byte by byte: if UART buffer is full, each read() takes 1ms, which is slower than SBUS.
+        uint8_t buffer[128];
+        int count = Serial1.read( buffer, sizeof( buffer ) );
+        if ( count <= 0 ) break;
+        for ( int i = 0; i < count; i++ ) processByte( buffer[i] );
+        total += count;
+#else
+        if ( Serial1.available() <= 0 ) break;
+        processByte( Serial1.read() );
+        total++;
+#endif
+    }
+
+    updateFailsafe();
+}
+
+//=====================================================================
+//=====================================================================
+void HXSBUSDecoder::processByte( uint8_t incomingByte )
+{
+    bool reuse = true;
+    while ( reuse )
+    {
         reuse = false;
 
         uint8_t* pNext = ((uint8_t*)&packet) + state;
@@ -127,8 +152,6 @@ void HXSBUSDecoder::loop()
             state++;
         }
     }
-
-    updateFailsafe();
 }
 
 //=====================================================================

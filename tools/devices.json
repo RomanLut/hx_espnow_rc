@@ -1,0 +1,17 @@
+[
+  {"id": "tx_external_module", "env": "esp32doit-devkit-v1", "chip": "ESP32", "type": "Transmitters", "name": "External module for RC controller", "board": "ESP32 DevKit", "doc": "tx_external_module.md", "files": true},
+  {"id": "tx_diy_controller", "env": "esp32doit-devkit-v1", "chip": "ESP32", "type": "Transmitters", "name": "DIY RC controller", "board": "ESP32 DevKit", "doc": "tx_diy_controller.md", "files": true},
+
+  {"id": "rx_esp01_sbus", "env": "esp01_1m", "chip": "ESP8266", "type": "Receivers", "name": "SBUS receiver", "board": "ESP-01 with 1 MB flash, ESP-01S", "doc": "rx_esp01_sbus.md"},
+  {"id": "rx_esp01_mavlink_rc", "env": "esp01_1m", "chip": "ESP8266", "type": "Receivers", "name": "MAVLink RC receiver", "board": "ESP-01 with 1 MB flash, ESP-01S", "doc": "rx_esp01_mavlink_rc.md"},
+  {"id": "rx_d1_mini_sbus", "env": "d1_mini", "chip": "ESP8266", "type": "Receivers", "name": "SBUS receiver", "board": "D1 mini", "doc": "rx_d1_mini_sbus.md"},
+  {"id": "rx_d1_mini_usbserial_sbus", "env": "d1_mini", "chip": "ESP8266", "type": "Receivers", "name": "SBUS over USB receiver", "board": "D1 mini", "doc": "rx_d1_mini_sbus_usb_serial.md"},
+  {"id": "rx_d1_mini_mavlink_rc", "env": "d1_mini", "chip": "ESP8266", "type": "Receivers", "name": "MAVLink RC receiver", "board": "D1 mini", "doc": "rx_d1_mini_mavlink_rc.md"},
+  {"id": "rx_d1_mini_ppm", "env": "d1_mini", "chip": "ESP8266", "type": "Receivers", "name": "PPM receiver", "board": "D1 mini", "doc": "rx_d1_mini_ppm.md"},
+  {"id": "rx_d1_mini_pwm", "env": "d1_mini", "chip": "ESP8266", "type": "Receivers", "name": "PWM receiver for servos and ESCs", "board": "D1 mini", "doc": "rx_d1_mini_pwm.md"},
+  {"id": "rx_esp32_sbus", "env": "esp32doit-devkit-v1", "chip": "ESP32", "type": "Receivers", "name": "SBUS receiver", "board": "ESP32 DevKit", "doc": "rx_esp32_sbus.md"},
+  {"id": "rx_esp32_mavlink_rc", "env": "esp32doit-devkit-v1", "chip": "ESP32", "type": "Receivers", "name": "MAVLink RC receiver", "board": "ESP32 DevKit", "doc": "rx_esp32_mavlink_rc.md"},
+  {"id": "rx_esp32_ppm", "env": "esp32doit-devkit-v1", "chip": "ESP32", "type": "Receivers", "name": "PPM receiver", "board": "ESP32 DevKit", "doc": "rx_esp32_ppm.md"},
+  {"id": "rx_esp32cam_mavlink_rc", "env": "esp32cam", "chip": "ESP32", "type": "Receivers", "name": "MAVLink RC receiver with video recorder", "board": "ESP32-CAM"},
+  {"id": "rx_esp32s3_mavlink_rc_usb", "env": "esp32-s3-devkitc-1", "chip": "ESP32-S3", "type": "Receivers", "name": "MAVLink RC receiver with USB", "board": "ESP32-S3 with 4 MB flash or more"}
+]

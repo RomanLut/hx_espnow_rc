@@ -5,7 +5,7 @@
 #include <ESPxWebFlMgrWp.h>
 #include <ESPxWebFlMgrWpF.h>
 
-#include <crc32.h>
+#include <CRC32.h>
 
 #ifdef ESP8266
 #include <ESP8266WebServer.h>
@@ -56,6 +56,7 @@ void ESPxWebFlMgr::begin() {
 #endif
   fileManager->on("/bg.css", HTTP_GET, std::bind(&ESPxWebFlMgr::fileManagerGetBackGround, this));
 
+  fileManager->on("/l", HTTP_GET, std::bind(&ESPxWebFlMgr::fileManagerFileListJson, this));
   fileManager->on("/i", HTTP_GET, std::bind(&ESPxWebFlMgr::fileManagerFileListInsert, this));
   fileManager->on("/c", HTTP_GET, std::bind(&ESPxWebFlMgr::fileManagerCommandExecutor, this));
   fileManager->on("/e", HTTP_GET, std::bind(&ESPxWebFlMgr::fileManagerFileEditorInsert, this));
@@ -116,6 +117,16 @@ void ESPxWebFlMgr::fileManagerGetBackGround(void) {
 //*****************************************************************************************************
 void ESPxWebFlMgr::setBackGroundColor(const String backgroundColor) {
   _backgroundColor = backgroundColor;
+}
+
+//*****************************************************************************************************
+void ESPxWebFlMgr::setIndexPage(PGM_P page) {
+  _indexPage = page;
+}
+
+//*****************************************************************************************************
+void ESPxWebFlMgr::setStatus(const String json) {
+  _status = json;
 }
 
 //*****************************************************************************************************
@@ -210,7 +221,11 @@ String ESPxWebFlMgr::dispFileString(size_t fs) {
 
 //*****************************************************************************************************
 void ESPxWebFlMgr::fileManagerIndexpage(void) {
-  fileManager->send(200, F("text/html"), FPSTR(ESPxWebFlMgrWpindexpage));
+  if (_indexPage) {
+    fileManager->send_P(200, PSTR("text/html"), _indexPage);
+  } else {
+    fileManager->send(200, F("text/html"), FPSTR(ESPxWebFlMgrWpindexpage));
+  }
   delay(1);
 }
 
@@ -370,6 +385,39 @@ String ESPxWebFlMgr::escapeHTMLcontent(String html) {
   html.replace("&", "&amp;");
 
   return html;
+}
+
+//*****************************************************************************************************
+// {"total":bytes,"used":bytes,"status":{...},"files":[{"n":"name","s":bytes},...]}
+void ESPxWebFlMgr::fileManagerFileListJson(void) {
+  fileManager->setContentLength(CONTENT_LENGTH_UNKNOWN);
+  fileManager->send(200, F("application/json"), String());
+
+  String s = "{\"total\":" + String(totalBytes()) + ",\"used\":" + String(usedBytes()) + ",\"status\":" + _status + ",\"files\":[";
+  bool first = true;
+  Dir dir;
+  File file = firstFile(dir);
+  while (file) {
+    String fn = file.name();
+    if (fn.startsWith("/")) {
+      fn.remove(0, 1);
+    }
+    if ( (_ViewSysFiles) || (allowAccessToThisFile("/" + fn)) ) {
+      fn.replace("\\", "\\\\");
+      fn.replace("\"", "\\\"");
+      s += (first ? "{\"n\":\"" : ",{\"n\":\"") + fn + "\",\"s\":" + String(file.size()) + "}";
+      first = false;
+      if (s.length() > 1000) {
+        fileManager->sendContent(s);
+        s = "";
+      }
+    }
+    file = nextFile(dir);
+  }
+
+  fileManager->sendContent(s + "]}");
+  fileManager->sendContent("");
+  delay(1);
 }
 
 // in place editor

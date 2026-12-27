@@ -43,6 +43,8 @@ Check **errorLog.txt** for the last error messages.
 
 `BLEMAVLINK` Mavlink RC over BLE directly to hx-esp32-cam-fpv Android/Oculus GS, without pairing https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/mode_ble_mavlink.md
 
+`ELRS` ExpressLRS 4.x transmitter for 2.4GHz ExpressLRS receivers https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/mode_elrs.md
+
 `XIROMINI` Xiro Xplorer Mini quadcopter  https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/xiromini/mode_xiromini.md
 
 `KY FPV` Drones controller with KY FPV application https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/kyfpv/mode_kyfpv.md

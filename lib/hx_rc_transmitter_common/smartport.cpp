@@ -123,6 +123,7 @@
 Smartport::Smartport() 
 {
     this->setValues = 0;
+    this->serial = NULL;
 }
 
 //=====================================================================
@@ -134,6 +135,15 @@ void Smartport::init( HardwareSerial* serial, int tx_pin )
     this->serial->begin(57600, SERIAL_8N1, -1, tx_pin, true );  
 	this->lastSend = millis();
     this->lastSensor = 0;
+}
+
+//=====================================================================
+//=====================================================================
+void Smartport::end()
+{
+    if ( !this->serial ) return;
+    this->serial->end();
+    this->serial = NULL;
 }
 
 //=====================================================================
@@ -218,6 +228,8 @@ bool Smartport::findNextValue()
 //=====================================================================
 void Smartport::loop()
 {
+    if ( !this->serial ) return;
+
     unsigned long t = millis();
     unsigned long deltaT = t - this->lastSend;
 

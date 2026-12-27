@@ -2,7 +2,7 @@
 
 This is external transmitter module for Jumper T-Lite.
 
-In general, can be built for any RC controller with SBUS output.
+In general, can be built for any RC controller with SBUS or CRSF output.
 
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/ExternalModule.jpg "Transmitter module")
 
@@ -104,7 +104,16 @@ Flash module with Examples/tx_external_module/
 
 Upload filesystem Examples/tx_external_module/ (on the left side of the screen in PlatformIO IDE, select PlatformIO -> Upload filesystem image)
 
-Configure T-Lite to output SBUS (normal SBUS => inverted uart).
+Configure T-Lite to output CRSF or SBUS (normal SBUS => inverted uart). Module detects protocol automatically. Both work with the same wiring.
+
+| | CRSF | SBUS |
+|---|---|---|
+| Channels | S.Port pin | SBUS pin |
+| Telemetry to RC controller | S.Port pin, CRSF | S.Port pin, Smartport |
+| Baudrate | 115200, 400000 (default), 921600 or 1870000. Higher ones are not supported | 100000 |
+
+If protocol is changed in RC controller, module switches to it in 1-2 seconds.
+
 
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build19.jpg "Build step")
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/ExternalModule.jpg "Build step")

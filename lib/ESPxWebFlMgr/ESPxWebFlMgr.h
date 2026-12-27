@@ -78,6 +78,8 @@ class ESPxWebFlMgr {
     String _SysFileStartPattern = "/.";
     File fsUploadFile;
     String _backgroundColor = "black";
+    PGM_P _indexPage = NULL;
+    String _status = "{}";
 
     void fileManagerNotFound(void);
     String dispIntDotted(size_t i);
@@ -94,6 +96,7 @@ class ESPxWebFlMgr {
     String colorline(int i);
     String escapeHTMLcontent(String html);
     void fileManagerFileListInsert(void);
+    void fileManagerFileListJson(void);
     void fileManagerFileEditorInsert(void);
     boolean allowAccessToThisFile(const String filename);
     void fileManagerCommandExecutor(void);
@@ -126,6 +129,12 @@ class ESPxWebFlMgr {
     // This must be called before the webpage is loaded in the browser...
     // must be a valid css color name, see https://en.wikipedia.org/wiki/Web_colors
     void setBackGroundColor(const String backgroundColor);
+
+    // page to send instead of the internal one. It has to stay in memory. Call before begin().
+    void setIndexPage(PGM_P page);
+
+    // JSON object, which is sent with the list of files (GET /l)
+    void setStatus(const String json);
 
     void setViewSysFiles(bool vsf);
     bool getViewSysFiles(void);

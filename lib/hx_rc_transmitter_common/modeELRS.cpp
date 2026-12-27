@@ -1,0 +1,341 @@
+#include "modeELRS.h"
+
+#include <esp_task_wdt.h>
+
+//include for HXRCLOG usage
+#include "HX_ESPNOW_RC_Common.h"
+
+#include "hx_crsf_protocol.h"
+
+#include "txProfileManager.h"
+#include "errorLog.h"
+
+#define DEFAULT_RATE        250
+#define DEFAULT_POWER       100
+#define FREQUENCY_TRIM_MAX  100
+
+#define STATS_PERIOD_MS     1000
+#define LINK_PERIOD_MS      100     //link statistics for RC transmitter
+
+#define TRIM_SAMPLES_MIN    600     //100ms each. The crystal has to warm up
+#define TRIM_AVERAGE        100     //samples
+#define TRIM_MAGIC          0x454C5254
+
+//Result of measurement for configuration mode. It survives reboot, but not power off.
+//It is not saved to flash, because writing to flash stops the radio.
+typedef struct
+{
+    uint32_t magic;
+    int32_t profileIndex;
+    int32_t trim;               //which was used
+    int32_t error;              //ppm
+    uint32_t check;
+} TrimRecord;
+
+RTC_NOINIT_ATTR static TrimRecord trimRecord;
+
+ModeELRS ModeELRS::instance;
+const char* ModeELRS::name = "ELRS";
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::invalidParameter( const char* name )
+{
+    ErrorLog::instance.write( "Invalid " );
+    ErrorLog::instance.write( name );
+    ErrorLog::instance.write( "\n" );
+}
+
+//=====================================================================
+//=====================================================================
+//0 - no telemetry
+int ModeELRS::getTelemetryRatio( JsonDocument* json, int rate )
+{
+    //"Std" ratio of ExpressLRS
+    const int standard = rate >= 500 ? 128 : rate >= 250 ? 64 : rate >= 150 ? 32 : 16;
+
+    JsonVariant value = (*json)["elrs_telemetry"];
+    if ( value.isNull() || ( value == "STD" ) ) return standard;
+    if ( value == "OFF" ) return 0;
+
+    int ratio = value | -1;
+    if ( ( ratio >= 2 ) && ( ratio <= 128 ) && ( ( ratio & ( ratio - 1 ) ) == 0 ) ) return ratio;
+
+    invalidParameter( "elrs_telemetry" );
+    return standard;
+}
+
+//=====================================================================
+//=====================================================================
+static uint32_t getTrimRecordCheck()
+{
+    return ~( trimRecord.magic ^ ( (uint32_t)trimRecord.profileIndex << 24 ) ^ ( (uint32_t)trimRecord.trim << 12 ) ^ (uint32_t)trimRecord.error );
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::updateTrimProposal( const ELRSTelemetryState& state )
+{
+    if ( !state.connected ) return;
+
+    const float error = state.freqOffset / 2440.0f;
+    this->trimSamples++;
+    this->trimError += ( error - this->trimError ) / min( this->trimSamples, TRIM_AVERAGE );
+    if ( this->trimSamples < TRIM_SAMPLES_MIN ) return;
+
+    trimRecord.magic = TRIM_MAGIC;
+    trimRecord.profileIndex = TXProfileManager::instance.getCurrentProfileIndex();
+    trimRecord.trim = this->trim;
+    trimRecord.error = lrintf( this->trimError );
+    trimRecord.check = getTrimRecordCheck();
+}
+
+//=====================================================================
+//=====================================================================
+String ModeELRS::getTrimProposal()
+{
+    if ( ( trimRecord.magic != TRIM_MAGIC ) || ( trimRecord.check != getTrimRecordCheck() ) ) return "null";
+
+    char s[100];
+    snprintf( s, sizeof( s ), "{\"profile\":%d,\"error\":%d,\"used\":%d,\"value\":%d}",
+        (int)trimRecord.profileIndex + 1, (int)trimRecord.error, (int)trimRecord.trim,
+        (int)constrain( (int)( trimRecord.trim + trimRecord.error ), -FREQUENCY_TRIM_MAX, FREQUENCY_TRIM_MAX ) );
+    return s;
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
+{
+    ModeBase::start( json, externalBTSerial );
+
+    pinMode( LED_PIN, OUTPUT );
+    this->lastStats = millis();
+    this->lastLinkTime = millis();
+    this->wasConnected = false;
+    this->haveStatistics = false;
+    this->trimError = 0;
+    this->trimSamples = 0;
+    this->radio.clearChannels();
+
+    const char* phrase = (*json)["elrs_phrase"] | "";
+    if ( !phrase[0] )
+    {
+        //do not send anything
+        invalidParameter( "elrs_phrase" );
+        return;
+    }
+
+    int rate = (*json)["elrs_rate"] | DEFAULT_RATE;
+    if ( !ELRSTxProtocol::findRate( rate ) )
+    {
+        invalidParameter( "elrs_rate" );
+        rate = DEFAULT_RATE;
+    }
+
+    int ratio = getTelemetryRatio( json, rate );
+
+    const char* switchMode = (*json)["elrs_switch_mode"] | "WIDE";
+    bool hybrid = strcmp( switchMode, "HYBRID" ) == 0;
+    if ( !hybrid && ( strcmp( switchMode, "WIDE" ) != 0 ) ) invalidParameter( "elrs_switch_mode" );
+
+    int power = (*json)["elrs_power"] | DEFAULT_POWER;
+    if ( !ELRSTxRadio::isPowerSupported( power ) )
+    {
+        invalidParameter( "elrs_power" );
+        power = DEFAULT_POWER;
+    }
+
+    int modelId = (*json)["elrs_model_id"] | -1;
+    if ( ( modelId < -1 ) || ( modelId > 63 ) )
+    {
+        invalidParameter( "elrs_model_id" );
+        modelId = -1;
+    }
+
+    int trim = (*json)["elrs_frequency_trim"] | 0;
+    if ( abs( trim ) > FREQUENCY_TRIM_MAX )
+    {
+        invalidParameter( "elrs_frequency_trim" );
+        trim = 0;
+    }
+
+    this->rateCode = ELRSTxProtocol::findRate( rate )->code;
+    this->txPowerDbm = (uint8_t)( 10 * log10f( power ) + 0.5f );
+
+    uint8_t uid[6];
+    ELRSTxRadio::uidFromPhrase( phrase, uid );
+
+    this->radio.setModelId( modelId );
+    this->trim = trim;
+    this->radio.setTrim( trim );
+
+    esp_task_wdt_reset();
+
+    if ( !this->radio.begin( uid, rate, ratio, hybrid, power ) )
+    {
+        ErrorLog::instance.write( "Unable to start ELRS radio\n" );
+    }
+    else if ( ratio && !this->radio.isTelemetryEnabled() )
+    {
+        ErrorLog::instance.write( "ELRS telemetry: not enough memory\n" );
+    }
+
+    esp_task_wdt_reset();
+
+    HXRCLOG.printf( "ELRS: %d Hz, telemetry 1:%d, %s switches, %d mW\n", rate, ratio, hybrid ? "hybrid" : "wide", power );
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::setChannels( ELRSTxRadio* radio, const HXChannels* channels )
+{
+    static_assert( ELRS_CHANNELS_COUNT == HXRC_CHANNELS_COUNT, "channels count" );
+
+    //1000...2000 => 172...1811
+    uint16_t values[ELRS_CHANNELS_COUNT];
+    for ( int i = 0; i < ELRS_CHANNELS_COUNT; i++ )
+    {
+        int v = constrain( channels->channelValue[i], 1000, 2000 ) - 1000;
+        values[i] = 172 + ( v * ( 1811 - 172 ) + 500 ) / 1000;
+    }
+    radio->setChannels( values );
+}
+
+//=====================================================================
+//=====================================================================
+//On - transmitting, slow blinking - no channels from RC controller, fast blinking - error
+void ModeELRS::updateLed( bool haveChannels )
+{
+    unsigned long t = millis();
+    bool on = !this->radio.isRunning() ? ( t & 128 ) != 0 : haveChannels || ( ( t & 512 ) != 0 );
+    digitalWrite( LED_PIN, on ? HIGH : LOW );
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::sendLinkStatistics( const ELRSTelemetryState& state, Smartport* sport )
+{
+    HXCRSFLinkStatistics stats;
+    memset( &stats, 0, sizeof( stats ) );
+    stats.upRSSIDbm = state.uplink.rssi1;
+    stats.upRSSI2Dbm = state.uplink.rssi2;
+    stats.antenna = state.uplink.antenna;
+    //RC transmitter considers link lost if 0
+    stats.upLinkQuality = state.connected && state.haveUplink ? state.uplink.linkQuality : 0;
+    stats.upSNR = state.uplink.snr;
+    stats.rate = this->rateCode;
+    stats.txPowerDbm = this->txPowerDbm;
+    stats.downRSSIDbm = state.downRssi;
+    stats.downLinkQuality = state.downLinkQuality;
+    stats.downSNR = state.downSnr;
+
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+    if ( ModeBase::CRSFTelemetryHandler && ModeBase::CRSFTelemetryHandler( frame, HXCRSFBuildLinkStatistics( frame, stats ) ) ) return;
+
+    if ( sport != NULL )
+    {
+        //Smartport names are from the point of view of this module: "RX" values come from receiver.
+        sport->setRSSI( stats.upLinkQuality );
+        if ( stats.upLinkQuality > 0 )
+        {
+            sport->setRXRSSIDbm( -( stats.antenna ? stats.upRSSI2Dbm : stats.upRSSIDbm ) );
+            sport->setRXSNR( max( 0, (int)stats.upSNR ) );
+            sport->setRXRSSI( stats.downLinkQuality );
+            sport->setRSSIDbm( -stats.downRSSIDbm );
+            sport->setSNR( max( 0, (int)stats.downSNR ) );
+        }
+    }
+}
+
+//=====================================================================
+//=====================================================================
+//Telemetry of flight controller
+void ModeELRS::processFrames( HC06Interface* externalBTSerial, Smartport* sport )
+{
+    static_assert( ELRS_FRAME_SIZE_MAX <= CRSF_FRAME_SIZE_MAX, "frame size" );
+
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+    int size = this->radio.takeTelemetryFrame( frame );
+    if ( ( size == 0 ) || !HXCRSFIsFrameValid( frame, size ) ) return;
+
+    for ( int i = 0; i < size; i++ ) externalBTSerial->write( frame[i] );
+    if ( this->usbTelemetryOutputSerial ) this->usbTelemetryOutputSerial->write( frame, size );
+
+    frame[0] = CRSF_ADDRESS_RADIO;
+    if ( ModeBase::CRSFTelemetryHandler && ModeBase::CRSFTelemetryHandler( frame, size ) ) return;
+
+    if ( sport != NULL )
+    {
+        uint16_t voltage, current;
+        if ( HXCRSFParseBattery( frame, &voltage, &current ) )
+        {
+            sport->setVFAS( voltage * 10 );
+            sport->setA2( min( (int)current, 255 ) );
+        }
+
+        int32_t altitude;
+        if ( HXCRSFParseAltitude( frame, &altitude ) ) sport->setAltitude( (uint32_t)altitude );
+    }
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::loop(
+        const HXChannels* channels,
+        HC06Interface* externalBTSerial,
+        Smartport* sport
+    )
+{
+    ModeBase::loop( channels, externalBTSerial, sport );
+
+    if ( channels->isFailsafe )
+    {
+        //receiver has to detect failsafe
+        this->radio.clearChannels();
+    }
+    else
+    {
+        setChannels( &this->radio, channels );
+    }
+
+    this->updateLed( !channels->isFailsafe );
+
+    ELRSTelemetryState state;
+    this->radio.getTelemetry( &state );
+
+    if ( this->wasConnected != state.connected )
+    {
+        this->wasConnected = state.connected;
+        this->fire( state.connected ? EVENT_CONNECTED : EVENT_DISCONNECTED );
+    }
+    if ( state.connected ) this->fireDataflowEvent();
+
+    //link statistics are not sent before the first connection
+    if ( state.haveUplink ) this->haveStatistics = true;
+    if ( this->haveStatistics && ( millis() - this->lastLinkTime >= LINK_PERIOD_MS ) )
+    {
+        this->lastLinkTime = millis();
+        this->updateTrimProposal( state );
+        this->sendLinkStatistics( state, sport );
+    }
+    this->processFrames( externalBTSerial, sport );
+
+    if ( millis() - this->lastStats >= STATS_PERIOD_MS )
+    {
+        this->lastStats = millis();
+        ELRSTxRadioStats stats;
+        this->radio.getStats( &stats, true );
+        HXRCLOG.printf( "ELRS packets:%u late:%u%s", stats.packets, stats.latePackets, channels->isFailsafe ? " RC transmitter FS!" : "" );
+        if ( state.connected )
+        {
+            HXRCLOG.printf( " LQ:%u RSSI:%d telemetry:%u/%u lost:%u RSSI:%d freq:%.1fppm", state.uplink.linkQuality, state.uplink.antenna ? state.uplink.rssi2 : state.uplink.rssi1, stats.telemetryPackets, stats.telemetrySlots, stats.telemetryLost, state.downRssi, state.freqOffset / 2440.0f );
+        }
+        HXRCLOG.println();
+    }
+
+    if ( haveToChangeProfile() )
+    {
+        rebootToRequestedProfile();
+    }
+}

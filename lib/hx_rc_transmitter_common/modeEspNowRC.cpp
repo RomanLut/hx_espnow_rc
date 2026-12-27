@@ -249,7 +249,7 @@ void ModeEspNowRC::loop(
     lastStats = millis();
     hxrcMaster.getTransmitterStats().printStats();
     hxrcMaster.getReceiverStats().printStats();
-    if ( channels->isFailsafe) HXRCLOG.print("SBUS FS!\n");
+    if ( channels->isFailsafe) HXRCLOG.print("RC transmitter FS!\n");
   }
 
   if ( this->lastFailsafe != hxrcMaster.getReceiverStats().isFailsafe() )

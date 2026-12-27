@@ -55,12 +55,24 @@ public:
     Smartport();
 
     void init( HardwareSerial* serial, int tx_pin );
+    //Release serial and pin. Values are still stored and can be read with takeSportValue().
+    void end();
     void loop();
 
     void setSportValue(uint8_t id, uint32_t value)
     {
         this->values[id] = value;
         this->setValues |= 1<<id;
+    }
+
+    //Get value for output in other telemetry protocol.
+    //Returns false if value has not been set since the last call.
+    bool takeSportValue(uint8_t id, uint32_t* value)
+    {
+        if ( !( this->setValues & (1<<id) ) ) return false;
+        this->setValues &= ~(1<<id);
+        *value = this->values[id];
+        return true;
     }
     
     //Opentx: RSSI, Db, precision 1

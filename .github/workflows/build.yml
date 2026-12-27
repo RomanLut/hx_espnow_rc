@@ -1,0 +1,105 @@
+# Builds all transmitters and receivers. Files are in artifacts of the run.
+# Tag v1.2.3 also makes a draft of the release. See /doc/releases.md
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      devices: ${{ steps.list.outputs.devices }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version of the tag
+        if: github.ref_type == 'tag'
+        run: python3 tools/package.py check "$GITHUB_REF_NAME"
+      - name: Tests on PC
+        run: |
+          mkdir -p "$RUNNER_TEMP/tests"
+          g++ -Wall -Wextra -fsanitize=address,undefined -o "$RUNNER_TEMP/tests/crsf" lib/hx_crsf/test/hx_crsf_protocol_test.cpp lib/hx_crsf/hx_crsf_protocol.cpp
+          "$RUNNER_TEMP/tests/crsf"
+          g++ -O2 -Wall -Ilib/hx_elrs_tx -o "$RUNNER_TEMP/tests/elrs" lib/hx_elrs_tx/test/hx_elrs_downlink_test.cpp lib/hx_elrs_tx/hx_elrs_protocol.cpp lib/hx_elrs_tx/hx_elrs_downlink.cpp lib/hx_elrs_tx/hx_elrs_lora_decoder.cpp
+          "$RUNNER_TEMP/tests/elrs"
+      - id: list
+        run: echo "devices=$(python3 tools/package.py list)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJson(needs.prepare.outputs.devices) }}
+    name: ${{ matrix.device.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # commits after the last tag are counted
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-6.2.0-${{ matrix.device.id }}-${{ hashFiles(format('examples/{0}/platformio.ini', matrix.device.id)) }}
+      - run: pip install platformio==6.2.0 intelhex==2.3.0
+      - run: pio run -d "examples/${{ matrix.device.id }}" -e "${{ matrix.device.env }}"
+      - name: Example profiles
+        if: matrix.device.files
+        run: pio run -d "examples/${{ matrix.device.id }}" -e "${{ matrix.device.env }}" -t buildfs
+      - run: python tools/package.py device "${{ matrix.device.id }}" parts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.device.id }}
+          path: parts
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - run: python3 tools/package.py site parts site
+      - run: python3 tools/package.py release parts site release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: release
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: release
+      - name: Draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/package.py notes > notes.md
+          case "$GITHUB_REF_NAME" in *-rc*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag $pre --title "$GITHUB_REF_NAME" --notes-file notes.md release/*

@@ -20,6 +20,7 @@
 - [ ] SBUS receiver: SPORT telemetry quering
 - [x] PPM output
 - [x] Mavlink RC
+- [x] external module for Jumper T-Lite: ExpressLRS transmitter mode
 
 
 # hx_espnow_rc
@@ -55,6 +56,8 @@ You can build **transmitter module for RC Controller with External module bay**,
 - transmitter module for Jumpter T-Lite (JR Bay): [/doc/tx_external_module.md](/doc/tx_external_module.md)
 - DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
 - *module for Radiomaster TX16s JR bay [todo]*
+
+The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [/doc/mode_elrs.md](/doc/mode_elrs.md)
 
 ## Receivers
 
@@ -208,9 +211,13 @@ Uplink data rate is ~12kBit/sec in normal mode and ~2.4kBit/sec in LR mode.
 Additionally library transmits A1 and A2 (32-bit) values for simple telemetry.
 
 # Building and Flashing
-Currently pre-build firmware is not provided. You have to build firmware yourself and flash ESP32/ESP8266 modules using PlatformIO https://platformio.org/
+**From the browser:** open https://romanlut.github.io/hx_espnow_rc/install.html in Chrome or Edge on a computer, connect the board to USB, select the device and press the button. Update of a transmitter keeps its profiles.
 
-If you do not know what PlatformIO is, than this project is not for you at the current stage. Later I may try to provide pre-build binaries and detailed instructions for flashing and configuring transmitter and receivers.
+Files for other tools and older versions are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases). See [what is new](/CHANGELOG.md).
+
+Ready receivers use Wifi channel 3 and key 0. If somebody else flies nearby, build the receiver from sources with your own channel and key, and set the same in a profile of the transmitter.
+
+**From sources:** use PlatformIO https://platformio.org/ to build and flash projects from the *examples* folder.
 
 See development guide: [/doc/development.md](/doc/development.md)
 

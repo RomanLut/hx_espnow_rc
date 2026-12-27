@@ -5,7 +5,7 @@
 #include "smartport.h"
 #include "errorLog.h"
 
-#include "HX_ESPNOW_RC_common.h"
+#include "HX_ESPNOW_RC_Common.h"
 
 TXProfileManager TXProfileManager::instance;  
 
@@ -27,7 +27,8 @@ void TXProfileManager::loadConfig(int profileIndex)
     HXRCLOG.println(fname);
     File file = SPIFFS.open(fname);
 
-    if ( !file) 
+    //SPIFFS returns a directory if there is no such file
+    if ( !file || file.isDirectory() )
     {
         if ( profileIndex != CONFIG_PROFILE_INDEX) 
         {

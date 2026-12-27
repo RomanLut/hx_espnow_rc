@@ -1,5 +1,5 @@
 #include "TXInput.h"
-#include "ModeBLEGamepad.h"
+#include "modeBLEGamepad.h"
 #include "errorLog.h"
 #include "AudioManager.h"
 
