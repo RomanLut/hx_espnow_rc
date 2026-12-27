@@ -8,6 +8,7 @@
 #include "modeConfig.h"
 #include "txProfileManager.h"
 #include "modeELRS.h"
+#include "configPage.h"
 
 #include <SPIFFS.h> 
 
@@ -49,9 +50,10 @@ void ModeConfig::start( JsonDocument* json, HC06Interface* externalBTSerial )
 
     esp_task_wdt_reset();
 
-    String trimProposal = ModeELRS::getTrimProposal();
-    HXRCLOG.println( trimProposal );
-    this->filemgr.setNotice( trimProposal );
+    String status = "{\"trim\":" + ModeELRS::getTrimProposal() + "}";
+    HXRCLOG.println( status );
+    this->filemgr.setStatus( status );
+    this->filemgr.setIndexPage( configPage );
     this->filemgr.begin();
 }
 

@@ -36,8 +36,8 @@ public:
     static ModeELRS instance;
     static const char* name;
 
-    //Text for the configuration page: value of elrs_frequency_trim, measured since power on.
-    //Empty if ELRS mode was not connected long enough.
+    //For the configuration page, JSON: measured frequency difference, ppm, elrs_frequency_trim which was used, and recommended one.
+    //"null" if ELRS mode was not connected long enough since power on.
     static String getTrimProposal();
 
     void start( JsonDocument* json, HC06Interface* externalBTSerial );

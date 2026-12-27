@@ -46,7 +46,7 @@ The transmitter measures the difference between its frequency and the frequency 
 
 1. Connect to the receiver and wait for a minute or longer.
 2. Without powering off the transmitter, select profile 10 (Configuration mode) and open the web page.
-3. Recommended value of **elrs_frequency_trim** is shown above the list of files. Add it to the profile.
+3. Open the same profile on the page. If a correction is useful, recommended value is shown below **Frequency correction**. Press the button, then **Save**.
 
 The link works while the difference is below about 50 ppm. Smaller difference leaves more reserve. Drift from heating is about 5 ppm, so it is not compensated automatically.
 

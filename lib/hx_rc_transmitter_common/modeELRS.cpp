@@ -19,7 +19,6 @@
 
 #define TRIM_SAMPLES_MIN    600     //100ms each. The crystal has to warm up
 #define TRIM_AVERAGE        100     //samples
-#define TRIM_ERROR_MIN      5       //ppm. Smaller correction is not worth it
 #define TRIM_MAGIC          0x454C5254
 
 //Result of measurement for configuration mode. It survives reboot, but not power off.
@@ -95,21 +94,13 @@ void ModeELRS::updateTrimProposal( const ELRSTelemetryState& state )
 //=====================================================================
 String ModeELRS::getTrimProposal()
 {
-    if ( ( trimRecord.magic != TRIM_MAGIC ) || ( trimRecord.check != getTrimRecordCheck() ) ) return String();
+    if ( ( trimRecord.magic != TRIM_MAGIC ) || ( trimRecord.check != getTrimRecordCheck() ) ) return "null";
 
-    char s[200];
-    int length = snprintf( s, sizeof( s ), "Profile %d: frequency of ELRS receiver differs by %d ppm (elrs_frequency_trim was %d). ",
-        (int)trimRecord.profileIndex + 1, (int)trimRecord.error, (int)trimRecord.trim );
-    if ( abs( trimRecord.error ) < TRIM_ERROR_MIN )
-    {
-        snprintf( s + length, sizeof( s ) - length, "Correction is not required." );
-    }
-    else
-    {
-        const int value = constrain( (int)( trimRecord.trim + trimRecord.error ), -FREQUENCY_TRIM_MAX, FREQUENCY_TRIM_MAX );
-        snprintf( s + length, sizeof( s ) - length, "Recommended: \"elrs_frequency_trim\": %d", value );
-    }
-    return String( s );
+    char s[100];
+    snprintf( s, sizeof( s ), "{\"profile\":%d,\"error\":%d,\"used\":%d,\"value\":%d}",
+        (int)trimRecord.profileIndex + 1, (int)trimRecord.error, (int)trimRecord.trim,
+        (int)constrain( (int)( trimRecord.trim + trimRecord.error ), -FREQUENCY_TRIM_MAX, FREQUENCY_TRIM_MAX ) );
+    return s;
 }
 
 //=====================================================================
