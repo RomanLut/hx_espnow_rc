@@ -1,6 +1,8 @@
 ![GitHub stars](https://img.shields.io/github/stars/RomanLut/hx_espnow_rc?style=for-the-badge)
 ![GitHub forks](https://img.shields.io/github/forks/RomanLut/hx_espnow_rc?style=for-the-badge)
 
+Open source RC link based on ESP-NOW for ESP32 and ESP8266 https://romanlut.github.io/hx_espnow_rc/
+
 **Goals:**
 - [x] transmit 16 RC channels
 - [x] transmit RSSI and two custom values (A1, A2) from air to ground

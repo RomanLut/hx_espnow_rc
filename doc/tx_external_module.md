@@ -110,9 +110,11 @@ Configure T-Lite to output CRSF or SBUS (normal SBUS => inverted uart). Module d
 |---|---|---|
 | Channels | S.Port pin | SBUS pin |
 | Telemetry to RC controller | S.Port pin, CRSF | S.Port pin, Smartport |
-| Baudrate | 115200, 400000 (default), 921600 or 1870000. Higher ones are not supported | 100000 |
+| Baudrate | **400000 (recommended, default)**, 115200, 921600 or 1870000. Higher ones are not supported | 100000 |
 
-If protocol is changed in RC controller, module switches to it in 1-2 seconds.
+Use CRSF at 400000. Channels and telemetry work at all four baudrates, but at 115200 the RC controller sends channels only 62 times per second. ExpressLRS 250 Hz needs 400000. 921600 and 1870000 also work, but they do not make a 250 Hz link faster.
+
+If protocol or baudrate is changed in RC controller, module switches to it in 1-3 seconds.
 
 
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build19.jpg "Build step")
