@@ -1,12 +1,16 @@
 #include "radioInput.h"
 
 #include "HX_ESPNOW_RC_Common.h"
+#include "HX_ESPNOW_RC_Version.h"
 
 #define SIGNAL_LOST_MS          1000    //search for protocol again
 #define LOOP_PAUSE_MS           100     //loop() was not called in time, signal is not lost
 #define TELEMETRY_PERIOD_MS     100     //link statistics
 
 #define FLIGHT_MODE_TIMEOUT_MS  5000
+
+//quality of CRSF connection in the log, once per 2 seconds
+//#define CRSF_LOG_STATISTICS
 
 #define CRSF_DEVICE_NAME        "HX ESPNOW RC"
 
@@ -58,7 +62,7 @@ void RadioInput::setProtocol( Protocol protocol )
     else
     {
         this->sport.end();
-        if ( !this->crsfPort.begin( UART_NUM_0, this->sportPin, CRSF_DEVICE_NAME ) )
+        if ( !this->crsfPort.begin( UART_NUM_0, this->sportPin, CRSF_DEVICE_NAME, HXRCGetVersionNumber() ) )
         {
             HXRCLOG.println( "Unable to start CRSF" );
         }
@@ -131,6 +135,17 @@ void RadioInput::loop()
     }
 
     this->readChannels();
+
+#ifdef CRSF_LOG_STATISTICS
+    static unsigned long lastLogTime = 0;
+    if ( t - lastLogTime >= 2000 )
+    {
+        lastLogTime = t;
+        HXCRSFPort::Stats stats = this->crsfPort.getStats();
+        HXRCLOG.printf( "CRSF %u%s: frames:%u bad bytes:%u late:%u overflows:%u answers:%u%s\n", this->crsfPort.getBaudRate(), haveCRSF ? "" : " searching",
+            stats.frames, stats.badBytes, stats.lateFrames, stats.overflows, stats.answers, this->channels.isFailsafe ? " FS" : "" );
+    }
+#endif
 }
 
 //=====================================================================

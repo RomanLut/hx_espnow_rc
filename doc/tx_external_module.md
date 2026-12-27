@@ -110,7 +110,7 @@ Configure T-Lite to output CRSF or SBUS (normal SBUS => inverted uart). Module d
 |---|---|---|
 | Channels | S.Port pin | SBUS pin |
 | Telemetry to RC controller | S.Port pin, CRSF | S.Port pin, Smartport |
-| Baudrate | 115200, 400000 (default), 921600 or 1870000 | 100000 |
+| Baudrate | 115200, 400000 (default), 921600 or 1870000. Higher ones are not supported | 100000 |
 
 If protocol is changed in RC controller, module switches to it in 1-2 seconds.
 

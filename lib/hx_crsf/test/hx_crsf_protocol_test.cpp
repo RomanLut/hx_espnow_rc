@@ -181,7 +181,7 @@ static void testTelemetry()
 
     for ( const char* name : { "HX", "HX ESPNOW RC", "much longer than possible" } )
     {
-        size = HXCRSFBuildDeviceInfo( b, name );
+        size = HXCRSFBuildDeviceInfo( b, name, 0x01020304 );
         CHECK( frameOk( b, size, 0x29 ) );
         CHECK( b[3] == 0xEA && b[4] == 0xEE );
         int nameSize = b[1] - 18;
@@ -189,6 +189,7 @@ static void testTelemetry()
         CHECK( strncmp( shown, name, 15 ) == 0 );
         CHECK( nameSize == (int)strlen( shown ) + 1 );
         CHECK( strncmp( (char*)b + 5 + nameSize, "ELRS", 4 ) != 0 );
+        CHECK( b[13 + nameSize] == 1 && b[14 + nameSize] == 2 && b[15 + nameSize] == 3 && b[16 + nameSize] == 4 );
         CHECK( b[17 + nameSize] == 0 );    //number of parameters
     }
 }

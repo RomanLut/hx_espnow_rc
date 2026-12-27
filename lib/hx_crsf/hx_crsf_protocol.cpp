@@ -26,6 +26,7 @@ uint8_t HXCRSFCrc8( const uint8_t* data, size_t length )
 HXCRSFParser::HXCRSFParser()
 {
     memset( this->frame, 0, sizeof( this->frame ) );
+    this->badBytes = 0;
     this->reset();
 }
 
@@ -56,6 +57,7 @@ bool HXCRSFParser::push( uint8_t value )
         if ( this->buffer[0] != CRSF_ADDRESS_MODULE && this->buffer[0] != CRSF_ADDRESS_FLIGHT_CONTROLLER )
         {
             this->skip( 1 );
+            this->badBytes++;
             continue;
         }
 
@@ -65,6 +67,7 @@ bool HXCRSFParser::push( uint8_t value )
         if ( len < CRSF_LENGTH_MIN || len > CRSF_LENGTH_MAX )
         {
             this->skip( 1 );
+            this->badBytes++;
             continue;
         }
 
@@ -74,6 +77,7 @@ bool HXCRSFParser::push( uint8_t value )
         {
             //it was not the beginning of a frame. The frame can begin somewhere in received bytes.
             this->skip( 1 );
+            this->badBytes++;
             continue;
         }
 
@@ -272,13 +276,17 @@ uint8_t HXCRSFBuildFlightMode( uint8_t* buffer, const char* text )
 
 //=====================================================================
 //=====================================================================
-uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name )
+uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version )
 {
     uint8_t* p = buffer + 3;
     *p++ = CRSF_ADDRESS_RADIO;           //destination
     *p++ = CRSF_ADDRESS_MODULE;          //origin
     p = putText( p, name, 15 );
     memset( p, 0, 14 );                  //serial number, hardware version, software version: 4 bytes each; number of parameters; version of parameters
+    p[8] = version >> 24;
+    p[9] = version >> 16;
+    p[10] = version >> 8;
+    p[11] = version;
     p += 14;
     return finishFrame( buffer, CRSF_FRAMETYPE_DEVICE_INFO, p - buffer - 3 );
 }

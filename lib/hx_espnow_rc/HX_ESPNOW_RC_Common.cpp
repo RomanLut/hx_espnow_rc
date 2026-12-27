@@ -1,5 +1,6 @@
 #include "HX_ESPNOW_RC_Common.h"
 #include "HX_ESPNOW_RC_Config.h"
+#include "HX_ESPNOW_RC_Version.h"
 
 //#define COEXIST
 
@@ -91,6 +92,8 @@ bool HXRCInitEspNow( HXRCConfig& config )
     //https://www.esp32.com/viewtopic.php?t=12772
     //esp_wifi_set_ps(WIFI_PS_NONE);
 
+    HXRCLOG.print("HXESPNOWRC: Info: Version: ");
+    HXRCLOG.println(HXRCGetVersion());
     HXRCLOG.print("HXESPNOWRC: Info: Board MAC address(STA): ");
     HXRCLOG.println(WiFi.macAddress());
     HXRCLOG.print("HXESPNOWRC: Info: Board MAC address(AP): ");
@@ -158,6 +161,8 @@ bool HXRCInitEspNow( HXRCConfig& config )
         return false;
     }
 
+    HXRCLOG.print("HXESPNOWRC: Info: Version: ");
+    HXRCLOG.println(HXRCGetVersion());
     HXRCLOG.print("HXESPNOWRC: Info: Board MAC address(STA): ");
     HXRCLOG.println(WiFi.macAddress());
     HXRCLOG.print("HXESPNOWRC: Info: Board MAC address(AP): ");

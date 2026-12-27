@@ -46,18 +46,20 @@ HXCRSFPort::HXCRSFPort()
     this->candidate = 0;
     this->connected = false;
     this->gotChannels = false;
+    memset( &this->stats, 0, sizeof( this->stats ) );
     portMUX_INITIALIZE( &this->mux );
 }
 
 //=====================================================================
 //=====================================================================
-bool HXCRSFPort::begin( uart_port_t uart, int gpio, const char* deviceName )
+bool HXCRSFPort::begin( uart_port_t uart, int gpio, const char* deviceName, uint32_t deviceVersion )
 {
     if ( this->task ) return true;
 
     this->uart = uart;
     this->pin = (gpio_num_t)gpio;
     this->deviceName = deviceName;
+    this->deviceVersion = deviceVersion;
 
     this->connected = false;
     this->gotChannels = false;
@@ -135,6 +137,7 @@ void HXCRSFPort::run()
                 uart_flush_input( this->uart );
                 xQueueReset( this->queue );
                 this->parser.reset();
+                this->stats.overflows++;
             }
             else if ( event.type == UART_DATA )
             {
@@ -219,6 +222,9 @@ void HXCRSFPort::readData()
     //RC transmitter listens after its frame.
     //If this task was delayed and the next frame is already here, it is too late for an answer.
     if ( ( frames == 1 ) && this->connected ) this->answer( gotPing );
+    if ( frames > 1 ) this->stats.lateFrames += frames - 1;
+    this->stats.frames += frames;
+    this->stats.badBytes = this->parser.getBadBytes();
 }
 
 //=====================================================================
@@ -253,7 +259,7 @@ void HXCRSFPort::answer( bool ping )
 
     if ( ping )
     {
-        out.size = HXCRSFBuildDeviceInfo( out.data, this->deviceName );
+        out.size = HXCRSFBuildDeviceInfo( out.data, this->deviceName, this->deviceVersion );
     }
     else
     {
@@ -272,7 +278,11 @@ void HXCRSFPort::answer( bool ping )
         portEXIT_CRITICAL( &this->mux );
     }
 
-    if ( out.size > 0 ) this->send( out.data, out.size );
+    if ( out.size > 0 )
+    {
+        this->send( out.data, out.size );
+        this->stats.answers++;
+    }
 }
 
 //=====================================================================
@@ -350,6 +360,13 @@ bool HXCRSFPort::getChannels( uint16_t* channels ) const
     if ( res ) memcpy( channels, this->channels, sizeof( this->channels ) );
     portEXIT_CRITICAL( &this->mux );
     return res;
+}
+
+//=====================================================================
+//=====================================================================
+HXCRSFPort::Stats HXCRSFPort::getStats() const
+{
+    return this->stats;
 }
 
 //=====================================================================

@@ -2,6 +2,7 @@
 #include "TXInput.h"
 #include "StateInit.h"
 #include "AudioManager.h"
+#include "HX_ESPNOW_RC_Version.h"
 
 uint8_t currentProfileIndex;
 HC06Interface externalBTSerial;
@@ -117,7 +118,8 @@ void TXMain::setup()
   pinMode(HC06_INTERFACE_RX_PIN,INPUT);
   externalBTSerial.init(&Serial2, HC06_INTERFACE_RX_PIN, HC06_INTERFACE_TX_PIN);
 
-  HXRCLOG.println("Start");
+  HXRCLOG.print("Start, version ");
+  HXRCLOG.println(HXRCGetVersion());
 
   digitalWrite(SPEAKER_PIN, LOW);
   pinMode(SPEAKER_PIN,OUTPUT);  //speaker pin

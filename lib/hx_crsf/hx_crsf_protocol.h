@@ -48,6 +48,8 @@ private:
 
     uint8_t frame[CRSF_FRAME_SIZE_MAX];
 
+    uint32_t badBytes;
+
     void skip( uint8_t count );
 
 public:
@@ -57,6 +59,10 @@ public:
     bool push( uint8_t value );
 
     const uint8_t* getFrame() const { return this->frame; }
+
+    //bytes which do not belong to correct frames
+    uint32_t getBadBytes() const { return this->badBytes; }
+
     uint8_t getType() const { return this->frame[2]; }
 
     //false if frame does not contain channels
@@ -106,4 +112,4 @@ bool HXCRSFIsFrameValid( const uint8_t* frame, uint8_t size );
 
 //Answer to ping. Without it EdgeTX 2.11+ sends pings instead of channels.
 //EdgeTX shows up to 15 characters
-uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name );
+uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version );

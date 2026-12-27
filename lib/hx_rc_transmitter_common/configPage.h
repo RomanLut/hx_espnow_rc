@@ -305,7 +305,8 @@ async function system(){
  let trim='Not measured. Connect to an ELRS receiver for a minute, then select profile 10 without powering off.';
  if(t)trim='Profile '+t.profile+': frequency of the receiver was '+t.error+' ppm from expected, correction was '+t.used+' ppm. '+(Math.abs(t.error)<5?'No change is required.':'Recommended correction: '+t.value+' ppm.');
  return{edit:{dirty:false,save:store},nodes:[
-  h('h2',{style:'margin-top:0'},'Error log'),h('div',{class:'card'},log?h('pre',{},log.length>4000?'...'+log.slice(-4000):log):h('div',{class:'field good'},'No errors.')),
+  h('h2',{style:'margin-top:0'},'Firmware'),h('div',{class:'card'},h('div',{class:'field',id:'version'},'Version '+(disk.status&&disk.status.version||'unknown'))),
+  h('h2',{},'Error log'),h('div',{class:'card'},log?h('pre',{},log.length>4000?'...'+log.slice(-4000):log):h('div',{class:'field good'},'No errors.')),
   log?h('div',{class:'tools'},h('button',{onclick:act(async()=>{await request('/c?del='+path(LOG));draw()})},'Clear log')):null,
   h('h2',{},'ELRS frequency'),h('div',{class:'card'},h('div',{class:'field'},trim)),
   h('h2',{},'Storage'),h('div',{class:'card'},h('div',{class:'field'},h('meter',{min:0,max:disk.total,high:disk.total*.9,value:disk.used,'aria-label':'Used storage'}),h('p',{class:'help'},'Used '+size(disk.used)+' of '+size(disk.total)))),

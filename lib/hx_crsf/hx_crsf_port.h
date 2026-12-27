@@ -22,6 +22,16 @@
 //Frames are processed in a separate task, because answer has to be sent before the next frame from RC transmitter.
 class HXCRSFPort
 {
+public:
+    typedef struct
+    {
+        uint32_t frames;
+        uint32_t badBytes;      //bytes which do not belong to correct frames
+        uint32_t lateFrames;    //not answered, because the next frame was received already
+        uint32_t overflows;
+        uint32_t answers;
+    } Stats;
+
 private:
     typedef struct
     {
@@ -32,6 +42,7 @@ private:
     uart_port_t uart;
     gpio_num_t pin;
     const char* deviceName;
+    uint32_t deviceVersion;
 
     QueueHandle_t queue;
     TaskHandle_t task;
@@ -56,6 +67,8 @@ private:
     unsigned long lastDataTime;
     uint8_t lastSlot;
 
+    Stats stats;
+
     static void taskEntry( void* arg );
     void run();
     void setCandidate( uint8_t index );
@@ -71,7 +84,8 @@ public:
     HXCRSFPort();
 
     //deviceName - shown in RC transmitter. Up to 15 characters.
-    bool begin( uart_port_t uart, int gpio, const char* deviceName );
+    //deviceVersion - 0x00010203 for 1.2.3
+    bool begin( uart_port_t uart, int gpio, const char* deviceName, uint32_t deviceVersion );
     //uart is released, pin is input
     void end();
 
@@ -87,6 +101,9 @@ public:
 
     //returns false if channels were not received yet
     bool getChannels( uint16_t* channels ) const;
+
+    //counted since start
+    Stats getStats() const;
 
     //Frame is dropped if there are too many frames waiting
     void setTelemetry( const uint8_t* frame, uint8_t size );

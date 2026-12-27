@@ -4,6 +4,7 @@
 
 //include for HXRCLOG usage
 #include "HX_ESPNOW_RC_Common.h"
+#include "HX_ESPNOW_RC_Version.h"
 
 #include "modeConfig.h"
 #include "txProfileManager.h"
@@ -50,7 +51,7 @@ void ModeConfig::start( JsonDocument* json, HC06Interface* externalBTSerial )
 
     esp_task_wdt_reset();
 
-    String status = "{\"trim\":" + ModeELRS::getTrimProposal() + "}";
+    String status = String( "{\"version\":\"" ) + HXRCGetVersion() + "\",\"trim\":" + ModeELRS::getTrimProposal() + "}";
     HXRCLOG.println( status );
     this->filemgr.setStatus( status );
     this->filemgr.setIndexPage( configPage );

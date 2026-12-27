@@ -10,6 +10,7 @@
 #include <SoftwareSerial.h>
 
 #include "HX_ESPNOW_RC_Master.h"
+#include "HX_ESPNOW_RC_Version.h"
 #include "HX_ESPNOW_RC_SerialBuffer.h"
 #include "hx_sbus_decoder.h"
 
@@ -121,7 +122,8 @@ void setup()
   pinMode(SPORT_PIN,INPUT);
 #endif
 
-  HXRCLOG.println("Start");
+  HXRCLOG.print("Start, version ");
+  HXRCLOG.println(HXRCGetVersion());
 
   initLedPin();
 
