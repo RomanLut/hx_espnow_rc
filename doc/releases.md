@@ -1,0 +1,56 @@
+# Releases
+
+## Versions
+
+All transmitters and receivers have the same version, `MAJOR.MINOR.PATCH`:
+
+- MAJOR - transmitter and receiver have to be updated together, or old profiles do not work.
+- MINOR - new features.
+- PATCH - fixes only.
+
+Version is defined in [HX_ESPNOW_RC_Version.h](/lib/hx_espnow_rc/HX_ESPNOW_RC_Version.h) and nowhere else. The firmware shows it in the log, on the settings page of configuration mode, and in CRSF device info.
+
+| Shown | Meaning |
+|---|---|
+| `1.2.0` | release |
+| `1.2.0-rc1` | release candidate |
+| `1.2.0-dev-gabc1234` | commit abc1234, before release 1.2.0 |
+| `1.2.0-5-gabc1234` | commit abc1234, 5 commits after release 1.2.0 |
+| `...-dirty` | sources were changed after the commit |
+| `1.2.0-source` | built from downloaded sources, without git |
+
+If HXRC_PROTOCOL_VERSION or the protocol of BLE MAVLink is changed, old and new firmware do not connect: it is a new MAJOR version.
+
+`main` can be released at any time. New features are made in branches.
+
+Versions of PlatformIO platforms and libraries are exact in `platformio.ini`, so the same sources give the same firmware. Update them in a separate commit and test the devices again.
+
+## Automatic builds
+
+Each push builds all devices from [devices.json](/tools/devices.json). Download them in GitHub: Actions, the run, artifact `firmware`. Add a new project to `devices.json` to have it in builds, releases and on the flashing page.
+
+Required once, in settings of the repository:
+
+- Pages: Source: GitHub Actions.
+- Environments: github-pages: Deployment branches and tags: add tag rule `v*`.
+
+## How to make a release
+
+1. Merge everything to `main`. Update [CHANGELOG.md](/CHANGELOG.md): what is new, what is fixed, what to do when updating, what was not tested.
+2. Set `HXRC_VERSION` to `1.2.0-rc1`, commit, push. Create and push tag `v1.2.0-rc1`.
+3. GitHub builds the firmware and creates a draft of the release. Publish it, it is marked as a pre-release.
+4. Actions, Pages, Run workflow, tag `v1.2.0-rc1`: the page flashes the release candidate now.
+5. Test these files, see below. If something is changed, repeat with `rc2`.
+6. Set `HXRC_VERSION` to `1.2.0` and the date in CHANGELOG.md. Do not change anything else. Commit, push, tag `v1.2.0`.
+7. Check the draft and publish it. The flashing page is updated automatically.
+
+## Tests before a release
+
+- [ ] All builds and PC tests in GitHub have passed.
+- [ ] Transmitter is updated from the page: version is new, profiles are kept.
+- [ ] New board is flashed from the page with example profiles: configuration mode opens in a phone, a profile is edited and saved.
+- [ ] One ESP8266 and one ESP32 receiver are flashed from the page.
+- [ ] ESP-NOW: channels, telemetry, failsafe when the transmitter is off, connection again when it is on.
+- [ ] ELRS: channels, telemetry, failsafe when the transmitter is off, connection again when it is on, 30 minutes without lost connection.
+- [ ] External module: SBUS, and CRSF at 115200, 400000, 921600 and 1870000. Sensors are shown in RC controller.
+- [ ] The previous version of a receiver works with the new transmitter, if MAJOR is the same.

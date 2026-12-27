@@ -5,7 +5,7 @@
 #include "smartport.h"
 #include "errorLog.h"
 
-#include "HX_ESPNOW_RC_common.h"
+#include "HX_ESPNOW_RC_Common.h"
 
 TXProfileManager TXProfileManager::instance;  
 

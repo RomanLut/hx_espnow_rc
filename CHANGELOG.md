@@ -1,0 +1,36 @@
+# Changes
+
+One version for all transmitters and receivers. Install the same version on both. Files are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases), or [flash from the browser](https://romanlut.github.io/hx_espnow_rc/).
+
+## v1.2.0 (not released yet)
+
+The first release with ready to flash firmware.
+
+New:
+
+- **ELRS mode** (experimental): the external module and DIY controller control ExpressLRS 4.x receivers, 2.4 GHz, with telemetry. See [ELRS mode](doc/mode_elrs.md).
+- **CRSF** from RC controller to the external module. SBUS or CRSF, baudrate and polarity are detected automatically.
+- **Settings page** for a phone in configuration mode: profiles are edited in forms or as text.
+- **BLE MAVLink mode**: ground station on a phone is connected over Bluetooth, with a key. See [BLE MAVLink mode](doc/mode_ble_mavlink.md).
+- **ESP32-S3 receiver** with MAVLink over USB.
+- PWM receiver: H-bridge motors with brake, low battery protection, beeps with motors.
+- Version of the firmware is in the log, on the settings page, and is sent to RC controller over CRSF.
+
+Changed:
+
+- Transmitter and receiver lock to each other until power is off. After the transmitter is replaced, restart the receiver.
+
+Fixed:
+
+- SBUS input of the external module could stop after its buffer was full.
+- Channel 16 at maximum selected a profile which does not exist.
+- Xiro Mini mode did not read the documented `drone` setting. Not tested with a drone.
+
+When updating:
+
+- Transmitter: update keeps profiles. Example profiles are written only if you select a new board.
+- BLE MAVLink: the ground station has to support keys too.
+
+Not tested yet:
+
+- ELRS mode with a weak signal, and with receivers other than ExpressLRS 4.x.
