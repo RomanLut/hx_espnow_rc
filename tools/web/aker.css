@@ -84,7 +84,7 @@ footer .brand { margin-right:auto }
 /* Flight Line */
 body { --ink:#142736; --paper:#f6f7f5; --accent:#b94717; --on:white; --radius:22px }
 .hero { color:white; background:#6187a5; text-shadow:0 1px 3px #10253688,0 2px 12px #10253655; min-height:max(720px,100svh); display:flex; flex-direction:column; --accent:#ff8047; --on:#131e25; --line:#ffffff66; --radius:50px }
-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-1 }
+#flight { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
 .hero .brand svg { color:white }
 nav { border-bottom:1px solid #fff4; margin:0 var(--pad); padding:0 }
 .copy { width:fit-content; margin:auto 0; padding:60px 0 70px var(--pad) }

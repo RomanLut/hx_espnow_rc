@@ -6,14 +6,15 @@
   <title>hx_espnow_rc — RC link on ESP32 and ESP8266</title>
   <meta name="description" content="Open source remote control for ESP32 and ESP8266. Build a 16-channel ESP-NOW link with two-way telemetry and RSSI, or try experimental ExpressLRS support.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="aker.css">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="aker.css?v=flight">
+  <script defer src="site.js?v=flight"></script>
+  <script type="module" src="flight/main.js"></script>
 </head>
 <body>
 
 <main>
   <header class="hero">
-    <video src="hero.mp4" muted playsinline loop aria-hidden="true"></video>
+    <canvas id="flight" aria-hidden="true"></canvas>
     <nav>
       <a class="brand" href="#top"><svg aria-hidden="true" viewBox="0 0 40 32" fill="currentColor">
         <path d="M0 21 11 4h7L7 21zm9 7L25 4h7L16 28zm11 0 10-15 10 15h-8l-2-4-3 4z"/>

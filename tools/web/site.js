@@ -6,5 +6,3 @@ function toggleMenu(open) {
 }
 nav.addEventListener('click', e => toggleMenu(menu.contains(e.target) && !nav.classList.contains('open')));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleMenu(false) });
-
-document.querySelector('video').autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
