@@ -13,6 +13,7 @@ New:
 - **Settings page** for a phone in configuration mode: profiles are edited in forms or as text.
 - **BLE MAVLink mode**: ground station on a phone is connected over Bluetooth, with a key. See [BLE MAVLink mode](doc/mode_ble_mavlink.md).
 - **ESP32-S3 receiver** with MAVLink over USB.
+- **Receiver settings** in the browser installer. Set the Wi-Fi channel and key without rebuilding, or keep them during an update.
 - PWM receiver: H-bridge motors with brake, low battery protection, beeps with motors.
 - Version of the firmware is in the log, on the settings page, and is sent to RC controller over CRSF.
 

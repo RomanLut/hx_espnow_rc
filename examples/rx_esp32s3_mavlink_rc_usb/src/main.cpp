@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "HX_ESPNOW_RC_Slave.h"
+#include "HX_ESPNOW_RC_ReceiverSettings.h"
 #include "rx_config.h"
 #include "hx_mavlink_rc_encoder.h"
 #include "HX_ESPNOW_RC_SerialBuffer.h"
@@ -255,15 +256,16 @@ void setup()
 
   hxMavlinkRCEncoder.init( MAVLINK_RC_PACKET_RATE_MS, USE_MAVLINK_V1 );
 
+  const auto radioSettings = HXRCReceiverSettings::load(USE_WIFI_CHANNEL, USE_KEY);
   hxrcSlave.init(
       HXRCConfig(
-          USE_WIFI_CHANNEL,
-          USE_KEY,
+          radioSettings.channel,
+          radioSettings.key,
           USE_LR_MODE,
           -1, false));
 
   //REVIEW: receiver does not work if AP is not initialized?
-  WiFi.softAP("hxrcmavlink", NULL, USE_WIFI_CHANNEL);
+  WiFi.softAP("hxrcmavlink", NULL, radioSettings.channel);
 
   ArduinoOTA.onProgress(&onOTAprogress);
   ArduinoOTA.begin();  
