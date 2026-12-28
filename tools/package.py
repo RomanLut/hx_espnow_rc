@@ -220,8 +220,11 @@ def render_pages(site):
         (site / name).write_text(page, encoding="utf-8")
     for name in ("aker.css", "site.js", "receiver.js"):
         shutil.copy(ROOT / "tools/web" / name, site)
-    for path in (ROOT / "tools/web").glob("*.mp4"):    # background video of index.html
-        shutil.copy(path, site)
+    # Older release archives include the previous landing page video.
+    (site / "hero.mp4").unlink(missing_ok=True)
+    (site / "flight").mkdir(exist_ok=True)
+    for path in (ROOT / "tools/web/flight").glob("*.js"):
+        shutil.copy(path, site / "flight")
     (site / "version.txt").write_text(version + "\n")
     print("site", version)
 
