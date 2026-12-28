@@ -12,8 +12,6 @@ Example **profileX.json**:
 }
 ```
 
-Original ESP32 at 240 MHz is required (ESP32 DevkitC, ESP32 Devkit V1). ESP32-S2, S3 and C3 are not supported.
-
 # Binding
 
 Set the same binding phrase in the profile and in the receiver. Phrase of the receiver is set while flashing, or on the web page of the receiver. Binding with a button is not supported.
@@ -22,23 +20,25 @@ Set the same binding phrase in the profile and in the receiver. Phrase of the re
 
 # Parameters
 
-**elrs_phrase** - binding phrase, required.
+| Parameter | Allowed values | Default | Description |
+| --- | --- | --- | --- |
+| `elrs_phrase` | String | Required | The binding phrase must match the receiver’s phrase. |
+| `elrs_rate` | `50`, `150`, `250`, `500` | `250` | Packet rate in Hz. Power cycle the receiver after changing it. |
+| `elrs_power` | `1`, `10`, `25`, `50`, `100`, `130` | `100` | Transmitter power in mW. |
+| `elrs_switch_mode` | `"WIDE"`, `"HYBRID"` | `"WIDE"` | ExpressLRS switch mode. See [channel resolution](#channels). |
+| `elrs_telemetry` | `"STD"`, `"OFF"`, `2`, `4`, `8`, `16`, `32`, `64`, `128` | `"STD"` | How often the transmitter pauses for receiver telemetry. |
+| `elrs_model_id` | `0` to `63` | Disabled | Enables Model Match. The receiver outputs channels only when its Model ID matches. |
+| `elrs_frequency_trim` | `-100` to `100` | `0` | ESP32 crystal correction in ppm. Usually unnecessary. See [frequency correction](#frequency-correction). |
 
-**elrs_rate** - packet rate, Hz: `50`, `150`, `250` (default) or `500`.
+## Telemetry ratios
 
-After the first connection, receiver stays on its packet rate until power off. If you have changed the rate, power cycle the receiver.
+With `elrs_telemetry` set to `"STD"`, the packet rate determines the telemetry ratio.
 
-**elrs_power** - transmitter power, mW: `1`, `10`, `25`, `50`, `100` (default) or `130`.
+| Packet rate | 50 Hz | 150 Hz | 250 Hz | 500 Hz |
+| --- | --- | --- | --- | --- |
+| Telemetry ratio | 1:16 | 1:32 | 1:64 | 1:128 |
 
-**elrs_switch_mode** - `"WIDE"` (default) or `"HYBRID"`. The same as in ExpressLRS.
-
-**elrs_telemetry** - `"STD"` (default), `"OFF"` or `2`, `4`, `8`, `16`, `32`, `64`, `128`. Every n-th packet is replaced with a pause for telemetry of the receiver. `"STD"` is 1:128 at 500 Hz, 1:64 at 250 Hz, 1:32 at 150 Hz and 1:16 at 50 Hz.
-
-Use `4` or `2` for faster update of sensors. Less packets are left for channels then: `2` leaves one half.
-
-**elrs_model_id** - `0`...`63`, enables model match: receiver outputs channels only if its Model ID is the same. Disabled by default.
-
-**elrs_frequency_trim** - correction of ESP32 crystal, ppm, `-100`...`100`, default `0`. Usually not required, see below.
+A numeric value reserves every *n*th packet slot for telemetry. Use `4` or `2` for faster sensor updates. At `2`, only half the slots remain for RC channels.
 
 # Frequency correction
 
@@ -54,7 +54,15 @@ If the receiver does not connect at all, try `-40` and `40`.
 
 # Telemetry
 
-RC controller with CRSF protocol gets all sensors of the flight controller and link statistics, like with ordinary ExpressLRS module:
+The [JR module](tx_external_module.md) supports both **S.Port** and **CRSF** telemetry. It automatically detects whether the RC controller sends channels over SBUS or CRSF.
+
+With SBUS input, the module converts supported CRSF telemetry from the flight controller to S.Port for the radio. With CRSF input, it forwards CRSF frames directly and converts supported S.Port sensor values to CRSF.
+
+## CRSF
+
+The module supports **400000 baud** (recommended and default), **115200**, **921600** and **1870000**. At 115200 baud, the radio sends only 62 channel updates per second. Use 400000 baud for a 250 Hz ExpressLRS link.
+
+The radio receives flight controller telemetry and the following link statistics.
 
 | CRSF sensor | Value |
 |---|---|
@@ -64,7 +72,9 @@ RC controller with CRSF protocol gets all sensors of the flight controller and l
 | **TPWR** | Transmitter power |
 | **TRSS**, **TQly**, **TSNR** | Signal of receiver at the transmitter. Measured by ESP32, **TRSS** is approximate |
 
-RC controller with SBUS protocol and S.Port gets:
+## S.Port
+
+With SBUS input, the radio receives the following S.Port sensors.
 
 | S.Port sensor | Value |
 |---|---|
@@ -75,7 +85,7 @@ RC controller with SBUS protocol and S.Port gets:
 | **A2** | Battery current, 0.1A. 25.5A max |
 | **Alt** | Altitude |
 
-CRSF frames of the flight controller are also sent to Bluetooth module and USB serial, if they are enabled.
+The module also forwards flight controller CRSF frames to USB serial when enabled.
 
 # Channels
 
@@ -99,8 +109,7 @@ If the module does not get channels from RC controller, it stops transmitting. T
 
 # Limitations
 
-- Wifi, ESP-NOW and Bluetooth of ESP32 are not available in this mode. To edit profiles, select profile 10 (Configuration mode).
-- Not supported: ExpressLRS 3.x receivers, 900 MHz, FLRC (F and D) and Full Resolution packet rates, ExpressLRS Lua script.
+Telemetry sharing over the ESP32’s built-in Bluetooth is not supported in this mode.
 
 # License
 
