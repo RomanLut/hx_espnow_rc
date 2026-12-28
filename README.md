@@ -249,7 +249,7 @@ https://github.com/Hermann-SW/wireless-control-Eachine-E52-drone
 
 https://github.com/Boyyt357/ESP32-ESPNOW-RC-Transmitter-Receiver
 
-# Express LRS on bare esp project
+# Express LRS on bare esp projects
 
 https://github.com/villimikko/esp32-s3-elrs-receiver
 
