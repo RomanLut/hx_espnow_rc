@@ -21,11 +21,22 @@ Profile to be used with receivers:
 - ESP32 based SBUS receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp32_sbus.md
 - and all other rx_*** 
 
+## Receiver settings
+
+1. Select the receiver in the [browser installer](https://romanlut.github.io/hx_espnow_rc/install.html) and choose **Set channel and key**.
+2. Select a Wi-Fi channel from 1 to 13. Use the suggested key, tap **Generate random key**, or enter a value from 0 to 65535. Avoid the shared default key 0 when flying near other pilots.
+3. Record both values before flashing. The installer generates the settings block in your browser and writes it alongside the firmware.
+4. On the transmitter, select [profile 10](mode_configuration.md). Open **Profiles**, choose the ESP-NOW profile, and enter the same **Wi-Fi channel** and **Key**. Tap **Save**, then select that profile on the transmitter.
+
+For updates, choose **Keep settings** and leave **Erase device** off. To change the settings, flash again with **Set channel and key**. If the receiver has no valid settings block, it uses the defaults from `rx_config.h` (channel 3 and key 0 in distributed builds).
+
+On ESP32, use the browser installer or the full image for the first upgrade from older firmware. An application-only update does not install the new partition table.
+
 # Parameters
 
 **espnow_channel** - Wifi channel to use
 
-**espnow_key** - security key. Should be equal on transmitter and receiver. Please make sure you do not use default **zero** key!
+**espnow_key** - 16-bit value used to match the transmitter and receiver. Use the same nonzero value on both devices.
 
 Transmitter and receiver lock to each other: each accepts only the first device it hears with the right key, until it is powered off. To use another transmitter with the same key, power cycle the receiver.
 

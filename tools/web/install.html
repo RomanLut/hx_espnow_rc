@@ -18,7 +18,11 @@ p{margin:.5rem 0}
 a{color:var(--accent)}
 .sub{color:var(--sub);margin:.25rem 0 1.25rem}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin:0 0 1rem}
-select{width:100%;min-height:48px;padding:0 .75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+select,input[type=number]{box-sizing:border-box;width:100%;min-height:48px;padding:0 .75rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+#binding{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin:.5rem 0}
+#binding label{display:grid;gap:.3rem}
+#generate{grid-column:1/-1;background:var(--card);color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.55;cursor:default}
 label.choice{display:flex;gap:.75rem;align-items:flex-start;min-height:48px;padding:.6rem 0;cursor:pointer}
 label.choice input{width:20px;height:20px;margin:.15rem 0 0;flex:none;accent-color:var(--accent)}
 label.choice span span{display:block;color:var(--sub);font-size:.9rem}
@@ -51,18 +55,33 @@ li{margin:.3rem 0}
 <label class="choice"><input type="radio" name="files" value="1"><span>New board<span>Also writes example profiles. All profiles which are on the board are replaced.</span></span></label>
 </section>
 
+<section id="settings" hidden>
+<h2>2. Receiver settings</h2>
+<label class="choice"><input type="radio" name="settings" value="keep" checked><span>Keep settings<span>Updates keep your channel and key. A new board uses channel 3 and key 0.</span></span></label>
+<label class="choice"><input type="radio" name="settings" value="set" id="custom"><span>Set channel and key<span>Replace the settings on this receiver.</span></span></label>
+<div id="binding" hidden>
+  <label>Wi-Fi channel<select id="channel"></select></label>
+  <label>Key<input id="key" type="number" inputmode="numeric" min="0" max="65535" step="1" required autocomplete="off"></label>
+  <button type="button" id="generate">Generate random key</button>
+</div>
+<p id="pairing" class="sub"></p>
+<p id="shared" class="note">Key 0 is shared by default. Choose a different key if other pilots fly nearby.</p>
+<p id="problem" role="alert" class="note" hidden></p>
+</section>
+
 <section>
 <h2>Flash</h2>
 <p class="note" id="pwm">Disconnect motors, or remove propellers. Outputs can move while the board is being flashed and after it starts.</p>
-<p class="note" id="receiver">This receiver uses Wifi channel 3 and key 0, the same as everyone else who flashes it here. If somebody else flies nearby, build it from sources with your own channel and key.</p>
+<p class="note" id="receiver" hidden>This firmware uses Wi-Fi channel 3 and key 0. To change them, use a newer release with receiver settings or build from source.</p>
 <ul>
 <li id="usb">Connect the board to USB with a data cable.</li>
 <li id="esp01">Connect the module to a USB-UART adapter with 3.3V levels. Connect GPIO0 to GND, then power on. Remove this wire after flashing and power on again.</li>
 <li id="boot">If the board is not found, hold BOOT while connecting.</li>
 <li id="erase">If you are asked about erasing the device, leave it off. Erasing deletes all profiles.</li>
+<li id="keep" hidden>Leave <b>Erase device</b> off to keep saved receiver settings. Erasing resets them to channel 3 and key 0.</li>
 </ul>
 <esp-web-install-button id="install">
-<button slot="activate">Connect and flash</button>
+<button id="connect" slot="activate" disabled>Connect and flash</button>
 <p class="note" slot="unsupported">This browser can not access USB devices. Use Chrome or Edge on a computer.</p>
 <p class="note" slot="not-allowed">Flashing works only if this page is opened with https.</p>
 </esp-web-install-button>
@@ -75,25 +94,77 @@ li{margin:.3rem 0}
 
 <p class="sub">Files for other tools and older versions are in <a href="https://github.com/RomanLut/hx_espnow_rc/releases">releases</a>. Flashing uses <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a>.</p>
 </main>
-<script>
+<script type="module">
+import {randomKey, receiverManifest} from './receiver.js';
 const $=id=>document.getElementById(id),select=$('device');
+for (let i=1;i<=13;i++) $('channel').add(new Option(i,i,false,i===3));
+let source, generated, request;
+function configure(){
+  const custom=!$('settings').hidden && $('custom').checked;
+  const channel=Number($('channel').value),key=$('key').valueAsNumber;
+  $('binding').hidden=!custom;
+  $('keep').hidden=$('settings').hidden || custom;
+  $('shared').hidden=custom && key!==0;
+  $('pairing').textContent='';
+  $('problem').hidden=true;
+  $('connect').disabled=true;
+  $('install').removeAttribute('manifest');
+  generated?.dispose();
+  generated=null;
+  if(!source)return;
+  if(!custom){
+    $('install').setAttribute('manifest',source.url);
+  }else{
+    try {
+      if(source.error)throw source.error;
+      if(!source.manifest)return;
+      generated=receiverManifest(source.manifest,source.url,channel,key);
+      $('install').setAttribute('manifest',generated.href);
+      $('pairing').textContent='Set your transmitter’s ESP-NOW profile to channel '+channel+' and key '+key+'.';
+    }catch(error){
+      $('problem').textContent=error.message;
+      $('problem').hidden=false;
+      return;
+    }
+  }
+  $('connect').disabled=false;
+}
 function update(){
   const o=select.selectedOptions[0],d=o.dataset,tx=d.type=='Transmitters';
   const files=d.files&&document.querySelector('[name=files]:checked').value;
   $('doc').hidden=!d.doc;if(d.doc)$('doc').firstChild.href=d.doc;
   $('files').hidden=!d.files;$('next').hidden=!tx;$('erase').hidden=!d.files;
-  $('receiver').hidden=tx;$('pwm').hidden=!d.pwm;
+  $('settings').hidden=!d.receiverConfig;
+  $('receiver').hidden=tx || !!d.receiverConfig;$('pwm').hidden=!d.pwm;
   $('esp01').hidden=!d.esp01;$('usb').hidden=!!d.esp01;$('boot').hidden=!!d.esp8266;
-  $('install').setAttribute('manifest','firmware/'+o.value+(files?'/manifest-files.json':'/manifest.json'));
+  request?.abort();
+  const url=new URL('firmware/'+o.value+(files?'/manifest-files.json':'/manifest.json'),location.href).href;
+  const current={url};
+  source=current;
+  configure();
+  if(d.receiverConfig){
+    request=new AbortController();
+    fetch(url,{signal:request.signal,cache:'no-store'})
+      .then(result=>{if(!result.ok)throw Error();return result.json()})
+      .then(manifest=>{
+        if(manifest?.receiverConfig?.offset!==Number(d.receiverConfig))throw Error();
+        current.manifest=manifest;
+      })
+      .catch(()=>{current.error=Error('Cannot load receiver settings. Reload the installer and try again.')})
+      .finally(()=>{if(source===current)configure()});
+  }
   history.replaceState(null,'','#'+o.value);
 }
 function fromLink(){const id=location.hash.slice(1);if([...select.options].some(o=>o.value==id))select.value=id}
 const version='{{VERSION}}';
 if(/-rc\d+$/.test(version)){$('dev').textContent='This is a release candidate, made for testing before the release.';$('dev').hidden=false}
 else if(version.includes('-')){$('dev').textContent='There is no release yet. This is a development build, made from the newest sources.';$('dev').hidden=false}
+$('key').value=randomKey();
 fromLink();update();
 select.addEventListener('change',update);
 document.querySelectorAll('[name=files]').forEach(e=>e.addEventListener('change',update));
+$('settings').addEventListener('input',configure);
+$('generate').addEventListener('click',()=>{$('key').value=randomKey();configure()});
 addEventListener('hashchange',()=>{fromLink();update()});
 </script>
 </body>

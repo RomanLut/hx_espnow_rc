@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "HX_ESPNOW_RC_Slave.h"
+#include "HX_ESPNOW_RC_ReceiverSettings.h"
 #include "rx_config.h"
 
 #include <Servo.h>
@@ -506,14 +507,15 @@ void setup()
   Serial.begin(115200);
   Serial.println("Start");
 
+  const auto radioSettings = HXRCReceiverSettings::load(USE_WIFI_CHANNEL, USE_KEY);
   hxrcSlave.init(
       HXRCConfig(
-          USE_WIFI_CHANNEL,
-          USE_KEY,
+          radioSettings.channel,
+          radioSettings.key,
           LED_BUILTIN, true));
 
   //REVIEW: receiver does not work if AP is not initialized?
-  WiFi.softAP("hxrcr", NULL, USE_WIFI_CHANNEL);
+  WiFi.softAP("hxrcr", NULL, radioSettings.channel);
 
   ArduinoOTA.begin();  
 

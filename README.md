@@ -217,7 +217,7 @@ Additionally library transmits A1 and A2 (32-bit) values for simple telemetry.
 
 Files for other tools and older versions are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases). See [what is new](/CHANGELOG.md).
 
-Ready receivers use Wifi channel 3 and key 0. If somebody else flies nearby, build the receiver from sources with your own channel and key, and set the same in a profile of the transmitter.
+For a new receiver, select **Set channel and key** in the [browser installer](https://romanlut.github.io/hx_espnow_rc/install.html). Choose a Wi-Fi channel and generate a nonzero key. Enter the same values in the transmitter’s [ESP-NOW profile](doc/mode_hx_espnow_rc.md#receiver-settings). On updates, select **Keep settings** and leave **Erase device** off. A blank receiver uses channel 3 and the shared key 0.
 
 **From sources:** use PlatformIO https://platformio.org/ to build and flash projects from the *examples* folder.
 

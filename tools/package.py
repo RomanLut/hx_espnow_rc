@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tarfile
 import urllib.request
@@ -33,6 +34,7 @@ WEB_TOOLS_URL = "https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-10.5.2
 WEB_TOOLS_SHA512 = "i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg=="
 
 BOOTLOADER_OFFSET = {"ESP32": 0x1000, "ESP32-S3": 0}
+SECTOR_SIZE = 4096
 
 
 def source_version():
@@ -59,12 +61,48 @@ def partitions(path):
     return result
 
 
+def core_dir():
+    return Path(os.environ.get("PLATFORMIO_CORE_DIR", Path.home() / ".platformio"))
+
+
 def boot_app0():
-    core = Path(os.environ.get("PLATFORMIO_CORE_DIR", Path.home() / ".platformio"))
+    core = core_dir()
     found = {p.read_bytes() for p in core.glob("packages/framework-arduinoespressif32*/tools/partitions/boot_app0.bin")}
     if len(found) != 1:
         sys.exit(f"{core}: {len(found)} different boot_app0.bin")
     return found.pop()
+
+
+def eeprom_offset(build):
+    """Use the address the ESP8266 linker assigned to Arduino EEPROM."""
+    nm = core_dir() / "packages/toolchain-xtensa/bin/xtensa-lx106-elf-nm"
+    if os.name == "nt":
+        nm = nm.with_suffix(".exe")
+    symbols = subprocess.check_output([nm, build / "firmware.elf"], text=True)
+    match = re.search(r"^([0-9a-fA-F]+) A _EEPROM_start$", symbols, re.M)
+    if not match:
+        sys.exit(f"{build}: missing EEPROM sector")
+    return int(match.group(1), 16) - 0x40200000
+
+
+def receiver_offset(device, build, table, images, out):
+    """Only advertise a settings sector if it is reserved and separate from every image."""
+    if device["chip"] == "ESP8266":
+        offset = eeprom_offset(build)
+        # EEPROM is followed by four SDK sectors (RF calibration and Wi-Fi).
+        flash_size = {"esp01_1m": 0x100000, "d1_mini": 0x400000}[device["env"]]
+        if offset != flash_size - 5 * SECTOR_SIZE:
+            sys.exit(f"{build}: unexpected EEPROM address {offset:#x}")
+    else:
+        offset, size = table.get("hxrc", (0, 0))
+        if size != SECTOR_SIZE or offset != 0x3ef000:
+            sys.exit(f"{build}: missing or invalid hxrc partition")
+        for label, (start, length) in table.items():
+            if label != "hxrc" and start < offset + size and start + length > offset:
+                sys.exit(f"{build}: hxrc overlaps {label}")
+    if offset % SECTOR_SIZE or any(start + (out / name).stat().st_size > offset for name, start in images):
+        sys.exit(f"{build}: unsafe settings offset {offset:#x}")
+    return offset
 
 
 def copy_device(device_id, parts):
@@ -75,6 +113,7 @@ def copy_device(device_id, parts):
     out.mkdir(parents=True)
     shutil.copy(build / "firmware.bin", out)
     images = [("firmware.bin", 0)]
+    table = {}
     if device["chip"] != "ESP8266":
         table = partitions(build / "partitions.bin")
         shutil.copy(build / "bootloader.bin", out)
@@ -91,6 +130,8 @@ def copy_device(device_id, parts):
             images.append(("spiffs.bin", table["spiffs"][0]))
     info = {**device, "version": firmware_version(out / "firmware.bin"),
             "images": [{"path": name, "offset": offset} for name, offset in images]}
+    if device["type"] == "Receivers":
+        info["receiverConfig"] = {"version": 1, "offset": receiver_offset(device, build, table, images, out)}
     (out / "info.json").write_text(json.dumps(info, indent=1))
     print(device_id, info["version"])
 
@@ -117,13 +158,16 @@ def web_tools(out):
 
 
 def manifest(device, images):
-    return json.dumps({
+    result = {
         "name": f"{device['name']} ({device['board']})",
         "version": device["version"],
         "new_install_prompt_erase": True,    # without it all data is erased
         "new_install_improv_wait_time": 0,
         "builds": [{"chipFamily": device["chip"], "parts": images}],
-    }, indent=1)
+    }
+    if "receiverConfig" in device:
+        result["receiverConfig"] = device["receiverConfig"]
+    return json.dumps(result, indent=1)
 
 
 def make_site(parts, site):
@@ -159,6 +203,8 @@ def render_pages(site):
             attributes += f' data-doc="{DOC_URL}{device["doc"]}"'
         if device.get("files"):
             attributes += ' data-files="1"'
+        if device.get("receiverConfig", {}).get("version") == 1:
+            attributes += f' data-receiver-config="{device["receiverConfig"]["offset"]}"'
         if device["chip"] == "ESP8266":
             attributes += ' data-esp8266="1"'
         if device["board"].startswith("ESP-01"):
@@ -172,7 +218,7 @@ def render_pages(site):
         page = (ROOT / "tools/web" / name).read_text(encoding="utf-8")
         page = page.replace("{{VERSION}}", html.escape(version)).replace("{{DEVICES}}", groups)
         (site / name).write_text(page, encoding="utf-8")
-    for name in ("aker.css", "site.js"):
+    for name in ("aker.css", "site.js", "receiver.js"):
         shutil.copy(ROOT / "tools/web" / name, site)
     for path in (ROOT / "tools/web").glob("*.mp4"):    # background video of index.html
         shutil.copy(path, site)

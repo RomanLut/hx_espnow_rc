@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "HX_ESPNOW_RC_Slave.h"
+#include "HX_ESPNOW_RC_ReceiverSettings.h"
 #include "rx_config.h"
 #include "hx_ppm_encoder.h"
 #include "HX_ESPNOW_RC_SerialBuffer.h"
@@ -64,15 +65,16 @@ void setup()
 
   hxPPMEncoder.init( PPM_CHANNELS_COUNT, PPM_PIN );
 
+  const auto radioSettings = HXRCReceiverSettings::load(USE_WIFI_CHANNEL, USE_KEY);
   hxrcSlave.init(
       HXRCConfig(
-          USE_WIFI_CHANNEL,
-          USE_KEY,
+          radioSettings.channel,
+          radioSettings.key,
           USE_LR_MODE,
           LED_BUILTIN, false));
 
   //REVIEW: receiver does not work if AP is not initialized?
-  WiFi.softAP("hxrcrsbus", NULL, USE_WIFI_CHANNEL);
+  WiFi.softAP("hxrcrsbus", NULL, radioSettings.channel);
 
   ArduinoOTA.onProgress(&onOTAprogress);
   ArduinoOTA.begin();  

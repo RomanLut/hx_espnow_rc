@@ -29,6 +29,18 @@ Versions of PlatformIO platforms and libraries are exact in `platformio.ini`, so
 
 Each push builds all devices from [devices.json](/tools/devices.json). Download them in GitHub: Actions, the run, artifact `firmware`. Add a new project to `devices.json` to have it in builds, releases and on the flashing page.
 
+### Receiver settings sector
+
+The browser installer adds a 4 KB flash image only when the user chooses **Set channel and key**. Firmware-only manifests omit it. The packager reads the sector address from the built firmware and checks that no firmware image overlaps it.
+
+| Receiver | Reserved sector | Offset |
+| --- | --- | --- |
+| ESP-01, 1 MB | Arduino EEPROM | `0xfb000` |
+| D1 mini, 4 MB | Arduino EEPROM | `0x3fb000` |
+| ESP32, ESP32-CAM, ESP32-S3 | `hxrc` data partition | `0x3ef000` |
+
+Keep these sectors free of other data. The [installer](../tools/web/receiver.js) writes a 12-byte record with the magic `HXRC`, version 1, channel, little-endian 16-bit key and little-endian CRC-32 of the first eight bytes. The [receiver](../lib/hx_espnow_rc/HX_ESPNOW_RC_ReceiverSettings.h) checks the record at startup. If the record is missing or invalid, the receiver uses its compiled defaults.
+
 ## Site
 
 https://romanlut.github.io/hx_espnow_rc/ is the landing page, `install.html` flashes the devices. Pages are in [tools/web](/tools/web).
@@ -59,7 +71,8 @@ Required once, in settings of the repository:
 - [ ] All builds and PC tests in GitHub have passed.
 - [ ] Transmitter is updated from the page: version is new, profiles are kept.
 - [ ] New board is flashed from the page with example profiles: configuration mode opens in a phone, a profile is edited and saved.
-- [ ] One ESP8266 and one ESP32 receiver are flashed from the page.
+- [ ] Flash an ESP8266 and an ESP32 receiver with a custom channel and key. Verify the matching transmitter connects and a different key does not.
+- [ ] Update both receivers with **Keep settings** and no erase. Power cycle and verify the custom link still works.
 - [ ] ESP-NOW: channels, telemetry, failsafe when the transmitter is off, connection again when it is on.
 - [ ] ELRS: channels, telemetry, failsafe when the transmitter is off, connection again when it is on, 30 minutes without lost connection.
 - [ ] External module: SBUS, and CRSF at 115200, 400000, 921600 and 1870000. Sensors are shown in RC controller.

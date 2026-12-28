@@ -12,6 +12,7 @@
 #include <ArduinoOTA.h>
 
 #include "HX_ESPNOW_RC_Slave.h"
+#include "HX_ESPNOW_RC_ReceiverSettings.h"
 #include "hx_mavlink_rc_encoder.h"
 #include "hx_mavlink_parser.h"
 #include "hx_mavlink_frame_sender.h"
@@ -1069,9 +1070,10 @@ void setup()
 
   hxMavlinkRCEncoder.init( MAVLINK_RC_PACKET_RATE_MS, USE_MAVLINK_V1 );
 
+  const auto radioSettings = HXRCReceiverSettings::load(USE_WIFI_CHANNEL, USE_KEY);
   HXRCConfig config (
-          USE_WIFI_CHANNEL,
-          USE_KEY,
+          radioSettings.channel,
+          radioSettings.key,
           false, //LR mode
           -1, false);
   
@@ -1082,7 +1084,7 @@ void setup()
   hxrcSlave.init(config);
 
   //REVIEW: receiver does not work if AP is not initialized?
-  WiFi.softAP("hxrccammavlink", NULL, USE_WIFI_CHANNEL);
+  WiFi.softAP("hxrccammavlink", NULL, radioSettings.channel);
 
   //corruped frames due to wifi
   //https://github.com/espressif/esp32-camera/issues/244

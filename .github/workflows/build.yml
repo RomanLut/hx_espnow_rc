@@ -33,6 +33,9 @@ jobs:
           "$RUNNER_TEMP/tests/crsf"
           g++ -O2 -Wall -Ilib/hx_elrs_tx -o "$RUNNER_TEMP/tests/elrs" lib/hx_elrs_tx/test/hx_elrs_downlink_test.cpp lib/hx_elrs_tx/hx_elrs_protocol.cpp lib/hx_elrs_tx/hx_elrs_downlink.cpp lib/hx_elrs_tx/hx_elrs_lora_decoder.cpp
           "$RUNNER_TEMP/tests/elrs"
+          g++ -Wall -Wextra tools/test_receiver_settings.cpp -o "$RUNNER_TEMP/tests/receiver"
+          node tools/test_receiver_settings.mjs "$RUNNER_TEMP/tests/settings.bin"
+          "$RUNNER_TEMP/tests/receiver" "$RUNNER_TEMP/tests/settings.bin"
       - id: list
         run: echo "devices=$(python3 tools/package.py list)" >> "$GITHUB_OUTPUT"
 
