@@ -123,6 +123,16 @@ bool HXCRSFParser::isPing() const
 
 //=====================================================================
 //=====================================================================
+bool HXCRSFParser::getRequest( HXCRSFRequest& request ) const
+{
+    if ( frame[1] != 6 || frame[3] != CRSF_ADDRESS_MODULE ||
+         ( frame[4] != CRSF_ADDRESS_RADIO && frame[4] != CRSF_ADDRESS_LUA ) ) return false;
+    bool write = getType() == CRSF_FRAMETYPE_PARAMETER_WRITE;
+    if ( !write && getType() != CRSF_FRAMETYPE_PARAMETER_READ ) return false;
+    request = { frame[4], frame[5], frame[6], write };
+    return true;
+}
+
 //payload is in the buffer already
 static uint8_t finishFrame( uint8_t* buffer, uint8_t type, uint8_t payloadSize )
 {
@@ -276,17 +286,33 @@ uint8_t HXCRSFBuildFlightMode( uint8_t* buffer, const char* text )
 
 //=====================================================================
 //=====================================================================
-uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version )
+uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version, uint8_t parameters, bool elrs )
 {
     uint8_t* p = buffer + 3;
     *p++ = CRSF_ADDRESS_RADIO;           //destination
     *p++ = CRSF_ADDRESS_MODULE;          //origin
     p = putText( p, name, 15 );
     memset( p, 0, 14 );                  //serial number, hardware version, software version: 4 bytes each; number of parameters; version of parameters
+    if ( elrs )
+    {
+        memcpy( p, "ELRS", 4 );
+        version = 0x00040000; //ELRS protocol compatibility for the Lua script.
+    }
+    p[12] = parameters;
+    p[13] = parameters ? 1 : 0;
     p[8] = version >> 24;
     p[9] = version >> 16;
     p[10] = version >> 8;
     p[11] = version;
     p += 14;
     return finishFrame( buffer, CRSF_FRAMETYPE_DEVICE_INFO, p - buffer - 3 );
+}
+
+uint8_t HXCRSFBuildResponse( uint8_t* buffer, uint8_t type, uint8_t destination, const uint8_t* data, size_t size )
+{
+    if ( size > CRSF_FRAME_SIZE_MAX - 6 ) return 0;
+    buffer[3] = destination;
+    buffer[4] = CRSF_ADDRESS_MODULE;
+    memcpy( buffer + 5, data, size );
+    return finishFrame( buffer, type, size + 2 );
 }

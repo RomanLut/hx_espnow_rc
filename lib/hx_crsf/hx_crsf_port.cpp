@@ -65,6 +65,8 @@ bool HXCRSFPort::begin( uart_port_t uart, int gpio, const char* deviceName, uint
     this->gotChannels = false;
     this->stopRequested = false;
     this->lastSlot = 0;
+    this->head = this->pending = this->parameterCount = this->response.size = 0;
+    this->elrsMenu = false;
     this->lastDataTime = millis();
     memset( this->slots, 0, sizeof( this->slots ) );
 
@@ -178,6 +180,7 @@ void HXCRSFPort::searchLoop()
 
         portENTER_CRITICAL( &this->mux );
         this->connected = false;
+        this->pending = this->response.size = 0;
         portEXIT_CRITICAL( &this->mux );
 
         //start with the same candidate
@@ -237,9 +240,16 @@ void HXCRSFPort::processFrame()
 
     uint16_t values[CRSF_CHANNELS_COUNT];
     bool haveChannels = this->parser.getChannels( values );
+    HXCRSFRequest request;
+    bool haveRequest = this->parser.getRequest( request );
 
     portENTER_CRITICAL( &this->mux );
     if ( this->goodFrames >= CRSF_FRAMES_TO_CONNECT ) this->connected = true;
+    if ( haveRequest && this->parameterCount && this->pending < 4 )
+    {
+        this->requests[( this->head + this->pending ) % 4] = request;
+        this->pending++;
+    }
     if ( haveChannels )
     {
         memcpy( this->channels, values, sizeof( values ) );
@@ -259,12 +269,21 @@ void HXCRSFPort::answer( bool ping )
 
     if ( ping )
     {
-        out.size = HXCRSFBuildDeviceInfo( out.data, this->deviceName, this->deviceVersion );
+        portENTER_CRITICAL( &this->mux );
+        uint8_t count = this->parameterCount;
+        bool elrs = this->elrsMenu;
+        portEXIT_CRITICAL( &this->mux );
+        out.size = HXCRSFBuildDeviceInfo( out.data, this->deviceName, this->deviceVersion, count, elrs );
     }
     else
     {
         portENTER_CRITICAL( &this->mux );
-        for ( int i = 1; i <= CRSF_SLOT_COUNT; i++ )
+        if ( this->response.size )
+        {
+            out = this->response;
+            this->response.size = 0;
+        }
+        for ( int i = 1; !out.size && i <= CRSF_SLOT_COUNT; i++ )
         {
             uint8_t index = ( this->lastSlot + i ) % CRSF_SLOT_COUNT;
             if ( this->slots[index].size > 0 )
@@ -367,6 +386,43 @@ bool HXCRSFPort::getChannels( uint16_t* channels ) const
 HXCRSFPort::Stats HXCRSFPort::getStats() const
 {
     return this->stats;
+}
+
+void HXCRSFPort::setMenu( uint8_t count, bool elrs )
+{
+    //An early EdgeTX ping can arrive before CH16 selects a profile. Announce the
+    //actual field count once it is known, even if Lua has stopped pinging.
+    Slot info = {};
+    if ( count ) info.size = HXCRSFBuildDeviceInfo( info.data, deviceName, deviceVersion, count, elrs );
+    portENTER_CRITICAL( &mux );
+    parameterCount = count;
+    elrsMenu = elrs;
+    response = info;
+    pending = 0;
+    portEXIT_CRITICAL( &mux );
+}
+
+bool HXCRSFPort::takeRequest( HXCRSFRequest& request )
+{
+    portENTER_CRITICAL( &mux );
+    bool ready = pending && !response.size;
+    if ( ready )
+    {
+        request = requests[head];
+        head = ( head + 1 ) % 4;
+        pending--;
+    }
+    portEXIT_CRITICAL( &mux );
+    return ready;
+}
+
+void HXCRSFPort::setResponse( const uint8_t* frame, uint8_t size )
+{
+    if ( !size || size > CRSF_FRAME_SIZE_MAX ) return;
+    portENTER_CRITICAL( &mux );
+    memcpy( response.data, frame, size );
+    response.size = size;
+    portEXIT_CRITICAL( &mux );
 }
 
 //=====================================================================

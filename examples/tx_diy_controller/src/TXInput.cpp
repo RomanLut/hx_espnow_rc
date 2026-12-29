@@ -106,7 +106,7 @@ void TXInput::loadAxisCalibrationData()
   DeserializationError error = deserializeJson(json, file);
   if (error)
   {
-    Serial.println(F("Failed to read file, using default configuration"));
+    HXRCLOG.println(F("Failed to read file, using default configuration"));
     return;
   }
 
@@ -130,7 +130,7 @@ void TXInput::saveAxisCalibrationData()
   File configFile = SPIFFS.open("/calibration.json", FILE_WRITE);
   if (!configFile) 
   {
-    Serial.println("- failed to open config file for writing");
+    HXRCLOG.println("- failed to open config file for writing");
     return;
   }
   DynamicJsonDocument json(512);
@@ -962,12 +962,12 @@ void TXInput::calibrateAxisAdjustMinMaxADC()
 //=====================================================================
 void TXInput::printADCArray( const char* title, const uint16_t* array, int shr )
 {
-  Serial.print(title);
+  HXRCLOG.print(title);
   for ( int i = 0; i < AXIS_COUNT; i++)
   {
-    Serial.printf( "%04d ", array[i] >> shr );
+    HXRCLOG.printf( "%04d ", array[i] >> shr );
   }
-  Serial.print("\n");
+  HXRCLOG.print("\n");
 }
 
 //=====================================================================
@@ -1120,16 +1120,16 @@ void TXInput::dumpADC()
 {
   for ( int i = 0; i < AXIS_COUNT; i++)
   {
-    Serial.printf( "%04d ", this->ADC[i] >> 2);
+    HXRCLOG.printf( "%04d ", this->ADC[i] >> 2);
   }
-  Serial.print("\r");
+  HXRCLOG.print("\r");
 }
 
 //=====================================================================
 //=====================================================================
 void TXInput::dumpBatADC()
 {
-  Serial.printf( "%04d\r", this->ADC[AXIS_COUNT] >> 2);
+  HXRCLOG.printf( "%04d\r", this->ADC[AXIS_COUNT] >> 2);
 }
 
 //=====================================================================

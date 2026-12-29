@@ -1,6 +1,7 @@
 #include <esp_task_wdt.h>
 
 #include "AudioManager.h"
+#include "HX_ESPNOW_RC_Common.h"
 
  AudioManager AudioManager::instance;
 
@@ -36,8 +37,8 @@ bool AudioManager::loop( uint32_t t )
 {
   if  ( this->length && !audioFile )
   {
-    Serial.print("Play:");
-    Serial.println(this->queue[0].fileName);
+    HXRCLOG.print("Play:");
+    HXRCLOG.println(this->queue[0].fileName);
 //    this->prefetch(this->queue[0].fileName.c_str());
 
     this->file = new AudioFileSourceSPIFFS( this->queue[0].fileName.c_str() );
@@ -72,7 +73,7 @@ bool AudioManager::loop( uint32_t t )
        if (!audioFile->loop()) 
        {
           audioFile->stop();
-          Serial.println("AudioStop");
+          HXRCLOG.println("AudioStop");
        }
     }
     else
@@ -137,7 +138,7 @@ void AudioManager::play( String fileName, uint8_t soundGroup)
   }
   if ( this->length == AUDIO_QUEUE_LENGTH )
   {
-    Serial.println("AudioManager::play() queue overflow");
+    HXRCLOG.println("AudioManager::play() queue overflow");
     this->removeItem(0);
   }
   this->queue[this->length].soundGroup = soundGroup;

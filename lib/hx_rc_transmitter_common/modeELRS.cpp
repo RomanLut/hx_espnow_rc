@@ -16,6 +16,7 @@
 
 #define STATS_PERIOD_MS     1000
 #define LINK_PERIOD_MS      100     //link statistics for RC transmitter
+#define OUTPUT_LINK_PERIOD_MS 240   //link statistics for HC-06 or USB serial, the same as in ExpressLRS
 
 #define TRIM_SAMPLES_MIN    600     //100ms each. The crystal has to warm up
 #define TRIM_AVERAGE        100     //samples
@@ -112,7 +113,9 @@ void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
     pinMode( LED_PIN, OUTPUT );
     this->lastStats = millis();
     this->lastLinkTime = millis();
+    this->lastOutputLinkTime = millis();
     this->wasConnected = false;
+    this->modelMismatch = false;
     this->haveStatistics = false;
     this->trimError = 0;
     this->trimSamples = 0;
@@ -214,21 +217,59 @@ void ModeELRS::updateLed( bool haveChannels )
 
 //=====================================================================
 //=====================================================================
+void ModeELRS::getLinkStatistics( const ELRSTelemetryState& state, HXCRSFLinkStatistics* stats )
+{
+    memset( stats, 0, sizeof( *stats ) );
+    stats->upRSSIDbm = state.uplink.rssi1;
+    stats->upRSSI2Dbm = state.uplink.rssi2;
+    stats->antenna = state.uplink.antenna;
+    //RC transmitter considers link lost if 0
+    stats->upLinkQuality = state.connected && state.haveUplink ? state.uplink.linkQuality : 0;
+    stats->upSNR = state.uplink.snr;
+    stats->rate = this->rateCode;
+    stats->txPowerDbm = this->txPowerDbm;
+    stats->downRSSIDbm = state.downRssi;
+    stats->downLinkQuality = state.downLinkQuality;
+    stats->downSNR = state.downSnr;
+}
+
+//=====================================================================
+//=====================================================================
+//CRSF frame for HC-06, or for USB serial if it is enabled in the profile.
+//The frame is dropped if there is no space for the whole frame: do not block the loop and do not send a part of it.
+void ModeELRS::outputFrame( uint8_t* frame, uint8_t size, HC06Interface* externalBTSerial )
+{
+    frame[0] = CRSF_ADDRESS_FLIGHT_CONTROLLER;  //sync byte, always 0xC8 on serial port. It is not included in CRC.
+
+    if ( this->USBSerialTelemetryOutput )
+    {
+        if ( this->usbTelemetryOutputSerial->availableForWrite() >= size ) this->usbTelemetryOutputSerial->write( frame, size );
+    }
+    else if ( externalBTSerial->availableForWrite() >= size )
+    {
+        for ( int i = 0; i < size; i++ ) externalBTSerial->write( frame[i] );
+    }
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::outputLinkStatistics( const ELRSTelemetryState& state, HC06Interface* externalBTSerial )
+{
+    HXCRSFLinkStatistics stats;
+    this->getLinkStatistics( state, &stats );
+
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+    const uint8_t size = HXCRSFBuildLinkStatistics( frame, stats );
+    this->outputFrame( frame, size, externalBTSerial );
+}
+
+//=====================================================================
+//=====================================================================
+//Link statistics for RC transmitter
 void ModeELRS::sendLinkStatistics( const ELRSTelemetryState& state, Smartport* sport )
 {
     HXCRSFLinkStatistics stats;
-    memset( &stats, 0, sizeof( stats ) );
-    stats.upRSSIDbm = state.uplink.rssi1;
-    stats.upRSSI2Dbm = state.uplink.rssi2;
-    stats.antenna = state.uplink.antenna;
-    //RC transmitter considers link lost if 0
-    stats.upLinkQuality = state.connected && state.haveUplink ? state.uplink.linkQuality : 0;
-    stats.upSNR = state.uplink.snr;
-    stats.rate = this->rateCode;
-    stats.txPowerDbm = this->txPowerDbm;
-    stats.downRSSIDbm = state.downRssi;
-    stats.downLinkQuality = state.downLinkQuality;
-    stats.downSNR = state.downSnr;
+    this->getLinkStatistics( state, &stats );
 
     uint8_t frame[CRSF_FRAME_SIZE_MAX];
     if ( ModeBase::CRSFTelemetryHandler && ModeBase::CRSFTelemetryHandler( frame, HXCRSFBuildLinkStatistics( frame, stats ) ) ) return;
@@ -259,8 +300,7 @@ void ModeELRS::processFrames( HC06Interface* externalBTSerial, Smartport* sport 
     int size = this->radio.takeTelemetryFrame( frame );
     if ( ( size == 0 ) || !HXCRSFIsFrameValid( frame, size ) ) return;
 
-    for ( int i = 0; i < size; i++ ) externalBTSerial->write( frame[i] );
-    if ( this->usbTelemetryOutputSerial ) this->usbTelemetryOutputSerial->write( frame, size );
+    this->outputFrame( frame, size, externalBTSerial );
 
     frame[0] = CRSF_ADDRESS_RADIO;
     if ( ModeBase::CRSFTelemetryHandler && ModeBase::CRSFTelemetryHandler( frame, size ) ) return;
@@ -303,6 +343,7 @@ void ModeELRS::loop(
 
     ELRSTelemetryState state;
     this->radio.getTelemetry( &state );
+    this->modelMismatch = state.connected && state.haveUplink && !state.uplink.modelMatch;
 
     if ( this->wasConnected != state.connected )
     {
@@ -319,8 +360,14 @@ void ModeELRS::loop(
         this->updateTrimProposal( state );
         this->sendLinkStatistics( state, sport );
     }
+    if ( this->haveStatistics && ( millis() - this->lastOutputLinkTime >= OUTPUT_LINK_PERIOD_MS ) )
+    {
+        this->lastOutputLinkTime = millis();
+        this->outputLinkStatistics( state, externalBTSerial );
+    }
     this->processFrames( externalBTSerial, sport );
 
+#if HXRC_LOG_ENABLED
     if ( millis() - this->lastStats >= STATS_PERIOD_MS )
     {
         this->lastStats = millis();
@@ -333,6 +380,7 @@ void ModeELRS::loop(
         }
         HXRCLOG.println();
     }
+#endif
 
     if ( haveToChangeProfile() )
     {

@@ -14,6 +14,13 @@
 #include "errorLog.h"
 
 ModeBase* ModeBase::currentModeHandler;
+int ModeBase::configSource = -1;
+
+//Only change the profile selection. Preserve the actual CH16 value sent to the model.
+void ModeBase::enterConfigUntilCH16Changes( int source )
+{
+    configSource = source;
+}
 
 ModeBase::TModeEventHandler ModeBase::eventHandler = NULL;
 ModeBase::TDataflowEventHandler ModeBase::eventDataFlowHandler = NULL;
@@ -47,8 +54,10 @@ void ModeBase::loop(
     if ( !channels->isFailsafe)
     {
         int s = getProfileIndexFromChannelValue(channels->channelValue[15]  );
+        if ( s != configSource ) configSource = -1;
+        else s = CONFIG_PROFILE_INDEX;
 
-        if ( this->CH16ProfileIndex != s )
+        if ( this->CH16ProfileIndex != s || !this->gotCH16ProfileTime )
         {
             HXRCLOG.print("Got profile:");
             HXRCLOG.println(s);
