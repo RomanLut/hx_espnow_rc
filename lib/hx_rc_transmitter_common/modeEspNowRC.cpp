@@ -34,6 +34,9 @@ void ModeEspNowRC::start( JsonDocument* json, HC06Interface* externalBTSerial )
     this->mavlink2sport = (*profile)["mavlink2sport"] | true;
     this->mavlink2crsf = (*profile)["mavlink2crsf"] | true;
     this->mavlinkTelemetry.reset();
+    this->linkCounters.reset();
+    this->lastMavlinkCountTime = millis();
+    this->lastMavlinkCount = 0;
 
     HXRCConfig config(
             (*profile)["espnow_channel"] | 3,
@@ -263,6 +266,50 @@ void ModeEspNowRC::sendMavlinkTelemetry( Smartport* sport )
       if ( size > 0 ) ModeBase::CRSFTelemetryHandler( frame, size );
     }
   }
+}
+
+//=====================================================================
+//=====================================================================
+void ModeEspNowRC::getLuaTelemetry( HXLuaTelemetry* telemetry, Smartport* sport )
+{
+  HXRCTransmitterStats& up = hxrcMaster.getTransmitterStats();
+  HXRCReceiverStats& down = hxrcMaster.getReceiverStats();
+  const unsigned long t = millis();
+
+  telemetry->mode = HXLUA_MODE_ESPNOW;
+  telemetry->connected = !down.isFailsafe();
+
+  telemetry->up.quality = up.getRSSI();
+  telemetry->up.rssi = down.getRemoteRSSIDbm();
+  telemetry->up.noise = down.getRemoteNoiseFloor();
+  telemetry->up.snr = down.getRemoteSNR();
+  telemetry->up.speed = min( up.getTelemetrySendSpeed(), (uint32_t)0xFFFF );
+
+  telemetry->down.quality = down.getRSSI();
+  telemetry->down.rssi = up.getRSSIDbm();
+  telemetry->down.noise = up.getNoiseFloor();
+  telemetry->down.snr = up.getSNR();
+  telemetry->down.speed = min( down.getTelemetryReceivedSpeed(), (uint32_t)0xFFFF );
+
+  HXLuaLinkCounters::Sample sample;
+  sample.sent = up.packetsSentTotal + up.packetsNotSentInTime;
+  sample.acknowledged = up.packetsAcknowledged;
+  sample.received = down.packetsReceived;
+  sample.lost = down.packetsLost;
+  sample.resent = down.packetsRetransmit;
+  sample.crcErrors = down.packetsCRCError;
+  this->linkCounters.update( sample, telemetry->connected, t );
+  this->linkCounters.fill( telemetry );
+
+  const HXMavlinkTelemetry& m = this->mavlinkTelemetry;
+  telemetry->conversion = sport->isStarted() ? this->mavlink2sport : this->mavlink2crsf;
+  telemetry->mavlinkVersion = m.getVersion();
+  telemetry->mavlinkConverted = m.getConvertedCount();
+  telemetry->mavlinkReceived = m.getConvertedCount() + m.getIgnoredCount();
+  telemetry->mavlinkCrcErrors = min( m.getCrcErrorsCount(), (uint32_t)0xFFFF );
+  telemetry->mavlinkRate = HXLuaGetRate( telemetry->mavlinkReceived - this->lastMavlinkCount, t - this->lastMavlinkCountTime );
+  this->lastMavlinkCount = telemetry->mavlinkReceived;
+  this->lastMavlinkCountTime = t;
 }
 
 //=====================================================================

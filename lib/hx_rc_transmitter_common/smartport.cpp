@@ -122,6 +122,7 @@
 //=====================================================================
 Smartport::Smartport() 
 {
+    static_assert( SVI_COUNT <= 64, "setValues has 64 bits" );
     this->setValues = 0;
     this->serial = NULL;
 }
@@ -175,10 +176,10 @@ void Smartport::sendCrc()
 
 //=====================================================================
 //=====================================================================
-void Smartport::sendValue(uint16_t id, uint32_t value)
+void Smartport::sendValue(uint8_t primId, uint16_t id, uint32_t value)
 {
 	this->crc = 0; // Reset CRC
-	this->sendByte(0x10);// DATA_FRAME
+	this->sendByte(primId);
 	uint8_t *bytes = (uint8_t*)&id;
 	this->sendByte(bytes[0]);
 	this->sendByte(bytes[1]);
@@ -192,13 +193,13 @@ void Smartport::sendValue(uint16_t id, uint32_t value)
 
 //=====================================================================
 //=====================================================================
-void Smartport::sendDeviceValue(uint8_t deviceId, uint16_t sensorId, uint32_t value)
+void Smartport::sendDeviceValue(uint8_t deviceId, uint16_t sensorId, uint32_t value, uint8_t primId)
 {
     this->serial->write( FRSKY_START_STOP ); //0x7e
     this->serial->write( deviceId); //0x98
 
     //low byte - rssi in dbm, 0x64 = 100dbm
-    this->sendValue(sensorId, value);
+    this->sendValue(primId, sensorId, value);
 }
 
 //=====================================================================
@@ -238,6 +239,12 @@ void Smartport::loop()
         this->lastSend = t;
 
         if ( !this->findNextValue() ) return;
+
+        if ( this->lastSensor >= SVI_LUA_FIRST )
+        {
+            this->sendDeviceValue(FRSKY_SPORT_DEVICE_24, HXLUA_SPORT_DATA_ID + this->lastSensor - SVI_LUA_FIRST, this->values[this->lastSensor], HXLUA_SPORT_PRIM_ID);
+            return;
+        }
 
         switch (this->lastSensor)
         {

@@ -9,6 +9,7 @@
 #define MAVLINK_V2_START            0xFD
 #define MAVLINK_V1_HEADER           6
 #define MAVLINK_V2_HEADER           10
+#define MAVLINK_V2_SIGNATURE        13
 
 #define MSG_HEARTBEAT               0
 #define MSG_SYS_STATUS              1
@@ -134,6 +135,10 @@ void HXMavlinkTelemetry::reset()
 {
     this->length = 0;
     this->updated = 0;
+    this->convertedCount = this->ignoredCount = this->crcErrorsCount = 0;
+    this->version = 0;
+    this->skipLeft = 0;
+    this->skipIsMessage = this->messageEnded = this->synchronized = false;
     this->haveHeartbeat = false;
     this->systemId = this->componentId = 0;
     this->firstHeartbeatTime = this->now = 0;
@@ -178,6 +183,20 @@ void HXMavlinkTelemetry::skip( uint8_t count )
 
 //=====================================================================
 //=====================================================================
+//Skip a byte which does not belong to a message which is used
+void HXMavlinkTelemetry::skipByte()
+{
+    this->skip( 1 );
+    this->synchronized = false;
+    if ( this->skipLeft > 0 )
+    {
+        this->skipLeft--;
+        this->messageEnded = this->skipLeft == 0;
+    }
+}
+
+//=====================================================================
+//=====================================================================
 void HXMavlinkTelemetry::push( uint8_t value, uint32_t timeMs )
 {
     this->now = timeMs;
@@ -188,9 +207,18 @@ void HXMavlinkTelemetry::push( uint8_t value, uint32_t timeMs )
     while ( this->length > 0 )
     {
         const bool v2 = this->buffer[0] == MAVLINK_V2_START;
-        if ( !v2 && ( this->buffer[0] != MAVLINK_V1_START ) )
+        const bool isStart = v2 || ( this->buffer[0] == MAVLINK_V1_START );
+
+        if ( this->messageEnded )
         {
-            this->skip( 1 );
+            this->messageEnded = false;
+            this->synchronized = isStart;
+            if ( isStart && this->skipIsMessage ) this->ignoredCount++;
+        }
+
+        if ( !isStart )
+        {
+            this->skipByte();
             continue;
         }
 
@@ -203,7 +231,12 @@ void HXMavlinkTelemetry::push( uint8_t value, uint32_t timeMs )
         const uint8_t size = this->buffer[1];
         if ( ( crcExtra < 0 ) || ( size > PAYLOAD_MAX ) || ( v2 && ( this->buffer[2] > 1 ) ) )  //1 - signed
         {
-            this->skip( 1 );
+            if ( this->skipLeft == 0 )
+            {
+                this->skipLeft = header + size + 2 + ( v2 && ( this->buffer[2] & 1 ) ? MAVLINK_V2_SIGNATURE : 0 );
+                this->skipIsMessage = true;
+            }
+            this->skipByte();
             continue;
         }
 
@@ -214,7 +247,9 @@ void HXMavlinkTelemetry::push( uint8_t value, uint32_t timeMs )
         crc = crcAccumulate( crc, crcExtra );
         if ( crc != getU16( this->buffer + header + size ) )
         {
-            this->skip( 1 );
+            //a start inside of other data is not an error
+            if ( this->synchronized ) this->crcErrorsCount++;
+            this->skipByte();
             continue;
         }
 
@@ -223,7 +258,15 @@ void HXMavlinkTelemetry::push( uint8_t value, uint32_t timeMs )
         memcpy( payload, this->buffer + header, size );
         const uint8_t system = this->buffer[v2 ? 5 : 3];
         const uint8_t component = this->buffer[v2 ? 6 : 4];
+        const bool isSigned = v2 && ( this->buffer[2] & 1 );
         this->skip( header + size + 2 );
+
+        this->convertedCount++;
+        this->version = v2 ? 2 : 1;
+        this->synchronized = false;
+        this->skipLeft = isSigned ? MAVLINK_V2_SIGNATURE : 0;
+        this->skipIsMessage = false;
+        this->messageEnded = !isSigned;
 
         if ( id == MSG_HEARTBEAT )
         {

@@ -365,6 +365,28 @@ void ModeELRS::sendLinkStatistics( const ELRSTelemetryState& state, Smartport* s
 
 //=====================================================================
 //=====================================================================
+//Noise and counters are not available
+void ModeELRS::getLuaTelemetry( HXLuaTelemetry* telemetry, Smartport* sport )
+{
+    ELRSTelemetryState state;
+    this->radio.getTelemetry( &state );
+    HXCRSFLinkStatistics stats;
+    this->getLinkStatistics( state, &stats );
+
+    telemetry->mode = HXLUA_MODE_ELRS;
+    telemetry->connected = stats.upLinkQuality > 0;
+    if ( !telemetry->connected ) return;
+
+    telemetry->up.quality = stats.upLinkQuality;
+    telemetry->up.rssi = -( stats.antenna ? stats.upRSSI2Dbm : stats.upRSSIDbm );
+    telemetry->up.snr = stats.upSNR;
+    telemetry->down.quality = stats.downLinkQuality;
+    telemetry->down.rssi = -stats.downRSSIDbm;
+    telemetry->down.snr = stats.downSNR;
+}
+
+//=====================================================================
+//=====================================================================
 //Telemetry of flight controller
 void ModeELRS::processFrames( HC06Interface* externalBTSerial, Smartport* sport )
 {

@@ -195,6 +195,14 @@ void RadioInput::sendCRSFTelemetry()
         this->crsfPort.setTelemetry( frame, HXCRSFBuildAltitude( frame, (int32_t)value ) );
     }
 
+    //statistics for Lua script. All words are set at once.
+    if ( this->sport.takeSportValue( SVI_LUA_FIRST, &value ) )
+    {
+        uint32_t words[HXLUA_WORDS_COUNT] = { value };
+        for ( int i = 1; i < HXLUA_WORDS_COUNT; i++ ) this->sport.takeSportValue( SVI_LUA_FIRST + i, &words[i] );
+        this->crsfPort.setTelemetry( frame, HXLuaTelemetryBuildCRSF( words, frame ) );
+    }
+
     //slow values, twice per second
     if ( this->telemetryCycle % 5 == 0 )
     {

@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "hx_lua_telemetry.h"
+
 #define SVI_RSSI                0
 #define SVI_RSSI_DBM            1
 #define SVI_NOISE_FLOOR         2
@@ -37,7 +39,9 @@
 #define SVI_ROLL                31
 #define SVI_VARIO               32
 #define SVI_AIRSPEED            33
-#define SVI_COUNT               34
+//HXLUA_WORDS_COUNT values for Lua script
+#define SVI_LUA_FIRST           34
+#define SVI_COUNT               ( SVI_LUA_FIRST + HXLUA_WORDS_COUNT )   //up to 64
 
 //=====================================================================
 //=====================================================================
@@ -63,8 +67,8 @@ private:
 
     void sendByte(uint8_t byte);
     void sendCrc();
-    void sendValue(uint16_t id, uint32_t value);
-    void sendDeviceValue(uint8_t deviceId, uint16_t sensorId, uint32_t value);
+    void sendValue(uint8_t primId, uint16_t id, uint32_t value);
+    void sendDeviceValue(uint8_t deviceId, uint16_t sensorId, uint32_t value, uint8_t primId = 0x10);  //0x10 - DATA_FRAME
     bool findNextValue();
 
 public:
@@ -219,6 +223,14 @@ public:
     {
         this->setSportValue(SVI_DEBUG_3, value);
     }  
+
+    //Statistics for Lua script. It is not shown as sensors.
+    void setLuaTelemetry( const HXLuaTelemetry& telemetry )
+    {
+        uint32_t words[HXLUA_WORDS_COUNT];
+        HXLuaTelemetryPack( telemetry, words );
+        for ( int i = 0; i < HXLUA_WORDS_COUNT; i++ ) this->setSportValue( SVI_LUA_FIRST + i, words[i] );
+    }
 
 };
 

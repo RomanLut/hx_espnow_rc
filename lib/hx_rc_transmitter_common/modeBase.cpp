@@ -87,6 +87,17 @@ void ModeBase::loop(
         sport->setProfileId( TXProfileManager::instance.getCurrentProfileIndex()>=0? TXProfileManager::instance.getCurrentProfileIndex() : 255 );
         sport->setDebug1( dt>5000? 5000 : 0 );
 
+        if ( t - this->lastLuaTelemetryTime >= HXLUA_PERIOD_MS )
+        {
+            this->lastLuaTelemetryTime = t;
+            const int profile = TXProfileManager::instance.getCurrentProfileIndex();
+            HXLuaTelemetry telemetry;
+            memset( &telemetry, 0, sizeof( telemetry ) );
+            telemetry.profile = profile >= 0 ? profile : HXLUA_NO_PROFILE;
+            this->getLuaTelemetry( &telemetry, sport );
+            sport->setLuaTelemetry( telemetry );
+        }
+
         sport->loop();
     }
 }

@@ -420,6 +420,84 @@ static void testStream()
 
 //=====================================================================
 //=====================================================================
+static void testCounters( int version )
+{
+    setVersion( version );
+    HXMavlinkTelemetry t;
+    mavlink_message_t m;
+    CHECK_EQUAL( t.getVersion(), 0 );
+
+    //text before the first message
+    for ( const char* p = "INAV 7.1\r\n"; *p; p++ ) t.push( *p, now );
+    CHECK_EQUAL( t.getConvertedCount() + t.getIgnoredCount() + t.getCrcErrorsCount(), 0 );
+
+    heartbeat( t, 2, 0, 0, 0, 4 );
+    CHECK_EQUAL( t.getVersion(), version );
+    CHECK_EQUAL( t.getConvertedCount(), 1 );
+
+    for ( int i = 0; i < 100; i++ )
+    {
+        attitude( t, 0, 0, 1 );
+        for ( int k = 0; k < 2; k++ )
+        {
+            mavlink_msg_param_value_pack( 1, 1, &m, "PARAMETER_NAME__", i, 9, 100, i );
+            push( t, m );
+        }
+    }
+    attitude( t, 0, 0, 1 );
+    CHECK_EQUAL( t.getConvertedCount(), 102 );
+    CHECK_EQUAL( t.getIgnoredCount(), 200 );
+    CHECK_EQUAL( t.getCrcErrorsCount(), 0 );
+
+    //damaged messages
+    uint8_t b[MAVLINK_MAX_PACKET_LEN];
+    for ( int i = 0; i < 10; i++ )
+    {
+        mavlink_msg_attitude_pack( 1, 1, &m, 0, 0, 0, 1, 0, 0, 0 );
+        int size = mavlink_msg_to_send_buffer( b, &m );
+        b[size - 5] ^= 1;
+        for ( int k = 0; k < size; k++ ) t.push( b[k], now );
+        attitude( t, 0, 0, 1 );
+    }
+    CHECK_EQUAL( t.getConvertedCount(), 112 );
+    CHECK_EQUAL( t.getIgnoredCount(), 200 );
+    CHECK_EQUAL( t.getCrcErrorsCount(), 10 );
+
+    t.reset();
+    CHECK_EQUAL( t.getConvertedCount() + t.getIgnoredCount() + t.getCrcErrorsCount() + t.getVersion(), 0 );
+}
+
+//=====================================================================
+//=====================================================================
+//13 bytes of signature follow the message
+static void testSignedCounters()
+{
+    setVersion( 2 );
+    HXMavlinkTelemetry t;
+    mavlink_signing_t signing = {};
+    mavlink_signing_streams_t streams = {};
+    signing.flags = MAVLINK_SIGNING_FLAG_SIGN_OUTGOING;
+    mavlink_get_channel_status( 0 )->signing = &signing;
+    mavlink_get_channel_status( 0 )->signing_streams = &streams;
+
+    mavlink_message_t m;
+    for ( int i = 0; i < 100; i++ )
+    {
+        heartbeat( t, 2, 0, 0, 0, 4 );
+        mavlink_msg_param_value_pack( 1, 1, &m, "PARAMETER_NAME__", i, 9, 100, i );
+        push( t, m );
+    }
+    heartbeat( t, 2, 0, 0, 0, 4 );
+    mavlink_get_channel_status( 0 )->signing = NULL;
+    mavlink_get_channel_status( 0 )->signing_streams = NULL;
+
+    CHECK_EQUAL( t.getConvertedCount(), 101 );
+    CHECK_EQUAL( t.getIgnoredCount(), 100 );
+    CHECK_EQUAL( t.getCrcErrorsCount(), 0 );
+}
+
+//=====================================================================
+//=====================================================================
 int main()
 {
     testSensors( 1 );
@@ -429,6 +507,9 @@ int main()
     testArming();
     testWithoutGPS();
     testStream();
+    testCounters( 1 );
+    testCounters( 2 );
+    testSignedCounters();
     printf( "%d checks passed, %d failed\n", passed, failed );
     return failed != 0;
 }

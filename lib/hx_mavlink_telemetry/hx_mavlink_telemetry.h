@@ -47,6 +47,14 @@ private:
 
     uint8_t updated;
 
+    //statistics
+    uint32_t convertedCount, ignoredCount, crcErrorsCount;
+    uint8_t version;            //1, 2; 0 - not detected
+    uint16_t skipLeft;          //bytes to the end of ignored message
+    bool skipIsMessage;         //false - signature of processed message
+    bool messageEnded;          //the next byte has to be a start of a message
+    bool synchronized;          //the buffer begins where the previous message ended
+
     //flight controller which sends heartbeat
     bool haveHeartbeat;
     uint8_t systemId, componentId;
@@ -90,6 +98,7 @@ private:
     uint16_t airspeed;          //cm/s
 
     void skip( uint8_t count );
+    void skipByte();
     void processMessage( uint32_t id, const uint8_t* p );
     void processHeartbeat( const uint8_t* p );
     void processGPS( const uint8_t* p );
@@ -104,6 +113,14 @@ public:
 
     void reset();
     void push( uint8_t value, uint32_t timeMs );
+
+    //Messages which are used here. Heartbeats of other devices are counted too.
+    uint32_t getConvertedCount() const { return this->convertedCount; }
+    //Other messages. Their crc can not be checked: the message is counted when the next one follows it.
+    uint32_t getIgnoredCount() const { return this->ignoredCount; }
+    //Messages which are used here, but damaged
+    uint32_t getCrcErrorsCount() const { return this->crcErrorsCount; }
+    uint8_t getVersion() const { return this->version; }
 
     //Returns groups MAVTELEM_... received since the last call
     uint8_t takeUpdated();

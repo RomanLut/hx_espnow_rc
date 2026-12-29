@@ -46,6 +46,7 @@ private:
     int CH16ProfileIndex = -1; 
 
     unsigned long lastCycleTime = 0; 
+    unsigned long lastLuaTelemetryTime = 0;
 
     static int configSource;
 
@@ -54,6 +55,9 @@ private:
 protected:
     //shown in telemetry
     uint8_t txPowerDbm = 20;
+
+    //Fill statistics for Lua script, once per HXLUA_PERIOD_MS. All values are 0 before the call.
+    virtual void getLuaTelemetry( HXLuaTelemetry* telemetry, Smartport* sport ) {}
 
 public:
     static ModeBase* currentModeHandler;

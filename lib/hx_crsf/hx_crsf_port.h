@@ -8,7 +8,8 @@
 #include "hx_crsf_protocol.h"
 
 //Telemetry frames waiting to be sent. The newest frame of each type is kept.
-#define CRSF_SLOT_COUNT             8
+//9 types are used: link statistics, battery, GPS, attitude, altitude, vario, airspeed, flight mode, Lua script.
+#define CRSF_SLOT_COUNT             10
 
 #define CRSF_FAILSAFE_MS            200     //no channels
 #define CRSF_LOST_MS                1000    //no frames: search for baudrate again

@@ -28,11 +28,19 @@ private:
     bool mavlink2sport;
     bool mavlink2crsf;
 
+    //for Lua script
+    HXLuaLinkCounters linkCounters;
+    unsigned long lastMavlinkCountTime;
+    uint32_t lastMavlinkCount;
+
     void setChannels(const HXChannels* channels);
     void fillOutgoingTelemetry(HC06Interface* externalBTSerial);
     void processIncomingTelemetry(HC06Interface* externalBTSerial);
     void parseTelemetry(const uint8_t* data, int size);
     void sendMavlinkTelemetry(Smartport* sport);
+
+protected:
+    void getLuaTelemetry( HXLuaTelemetry* telemetry, Smartport* sport ) override;
 
 public:
     static ModeEspNowRC instance;

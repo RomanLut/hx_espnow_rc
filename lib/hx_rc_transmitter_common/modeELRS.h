@@ -47,6 +47,9 @@ private:
     void outputFrame( uint8_t* frame, uint8_t size, HC06Interface* externalBTSerial );
     void processFrames( HC06Interface* externalBTSerial, Smartport* sport );
 
+protected:
+    void getLuaTelemetry( HXLuaTelemetry* telemetry, Smartport* sport ) override;
+
 public:
     static ModeELRS instance;
     static const char* name;
