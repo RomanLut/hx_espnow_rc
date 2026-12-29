@@ -36,7 +36,7 @@ int main()
     doc["elrs_model_id"] = 12;
     LuaMenu menu;
     menu.begin( doc, 7 );
-    assert( menu.count() == 10 && !menu.edited() );
+    assert( menu.count() == 9 && !menu.edited() );
     for ( uint8_t id = 0; id <= menu.count(); id++ )
     {
         uint8_t b[64], field[192] = {};
@@ -53,10 +53,10 @@ int main()
             req.value++;
         } while ( remaining );
         assert( !menu.entry( req, b ) );
-        if ( id == 0 ) assert( field[1] == 11 && field[7] == 1 && field[15] == 9 && field[16] == 0xFF );
-        if ( id == 9 ) assert( field[1] == 11 && !strcmp( (char*)field + 2, "WiFi Connectivity" ) &&
-                                field[length - 2] == 10 && field[length - 1] == 0xFF );
-        if ( id == 10 ) assert( field[0] == 9 && field[1] == 13 && !strcmp( (char*)field + 2, "Enable WiFi" ) );
+        if ( id == 0 ) assert( field[1] == 11 && field[7] == 1 && field[14] == 8 && field[15] == 0xFF );
+        if ( id == 8 ) assert( field[1] == 11 && !strcmp( (char*)field + 2, "WiFi Connectivity" ) &&
+                                field[length - 2] == 9 && field[length - 1] == 0xFF );
+        if ( id == 9 ) assert( field[0] == 8 && field[1] == 13 && !strcmp( (char*)field + 2, "Enable WiFi" ) );
         if ( id == 1 ) assert( field[1] == 12 && !strcmp( (char*)field + 2, "Active Prof." ) &&
                                !strcmp( (char*)field + 15, "8" ) );
         if ( id == 2 ) assert( !strcmp( (char*)field + 2, "Packet Rate" ) );
@@ -67,50 +67,41 @@ int main()
         return menu.handle( { 0xEF, id, value, true }, t, low );
     };
     assert( !write( 1, 7, 0, true ) && !menu.edited() ); //Active Prof. is read-only
-    assert( !write( 9, 1, 0, true ) && !write( 10, 4, 1, true ) ); //folder is read-only
-    write( 10, 1, 2, false );
-    assert( !write( 10, 4, 3, true ) );
-    write( 10, 1, 4, true );
-    assert( !write( 10, 4, 5, false ) );
-    write( 10, 1, 6, true );
-    write( 10, 5, 7, true );
-    assert( !write( 10, 4, 8, true ) );
-    write( 10, 1, 9, true );
-    assert( !write( 10, 4, 16000, true ) );
-    write( 10, 1, 17000, true );
-    assert( !write( 8, 4, 17001, true ) );
-    assert( !menu.handle( { 0xEA, 10, 4, true }, 17002, true ) );
-    assert( write( 10, 4, 17003, true ) == LuaMenu::START_WIFI );
-    assert( !write( 10, 4, 17004, true ) );
+    assert( !write( 8, 1, 0, true ) && !write( 9, 4, 1, true ) ); //folder is read-only
+    write( 9, 1, 2, false );
+    assert( !write( 9, 4, 3, true ) );
+    write( 9, 1, 4, true );
+    assert( !write( 9, 4, 5, false ) );
+    write( 9, 1, 6, true );
+    write( 9, 5, 7, true );
+    assert( !write( 9, 4, 8, true ) );
+    write( 9, 1, 9, true );
+    assert( !write( 9, 4, 16000, true ) );
+    write( 9, 1, 17000, true );
+    assert( !menu.handle( { 0xEA, 9, 4, true }, 17002, true ) );
+    assert( write( 9, 4, 17003, true ) && !write( 9, 4, 17004, true ) );
     write( 2, 4, 0, true );
     write( 7, 101, 0, true );
-    assert( !menu.edited() );
+    assert( !menu.edited() && !menu.needsSave( 100000, true ) );
     write( 2, 3, 0, true );
     write( 3, 3, 0, true );
     write( 4, 5, 0, true );
     write( 5, 1, 0, true );
     write( 6, 255, 0, true );
-    write( 7, 216, 0, true );
+    write( 7, 216, 1000, true );
     assert( menu.edited() && !doc.containsKey( "elrs_rate" ) );
-    write( 10, 1, 0, true );
-    assert( write( 10, 4, 1, true ) == LuaMenu::START_WIFI && !doc.containsKey( "elrs_rate" ) );
-    write( 8, 1, 2, true );
-    assert( !write( 10, 4, 3, true ) );
-    write( 8, 5, 4, true );
-    assert( !write( 8, 4, 0, true ) );
-    write( 8, 1, 1, true );
-    assert( !write( 8, 4, 2, false ) );
-    write( 8, 1, 3, true );
-    assert( !write( 8, 4, 16000, true ) );
-    write( 8, 1, 17000, true );
-    write( 8, 5, 17100, true );
-    assert( !write( 8, 4, 17200, true ) );
-    write( 8, 1, 18000, true );
-    assert( write( 8, 4, 18100, true ) == LuaMenu::APPLY_CHANGES && !write( 8, 4, 18200, true ) );
+    //3 seconds after the last change, only while disarmed
+    assert( !menu.needsSave( 3999, true ) && !menu.needsSave( 9000, false ) && menu.needsSave( 4000, true ) );
+    menu.onSaved( false );
+    assert( menu.failed() && menu.edited() && !menu.needsSave( 9000, true ) );
+    write( 7, 216, 10000, true );
+    assert( !menu.failed() && menu.needsSave( 13000, true ) );
     menu.update( doc );
     assert( doc["elrs_rate"] == 500 && doc["elrs_telemetry"] == 4 && doc["elrs_power"] == 130 );
     assert( doc["elrs_frequency_trim"] == -40 && doc["elrs_switch_mode"] == "HYBRID" );
     assert( !doc.containsKey( "elrs_model_id" ) && doc["elrs_phrase"] == "private" );
+    menu.onSaved( true );
+    assert( !menu.edited() && !menu.needsSave( 100000, true ) );
     menu.begin( doc, 7 );
     write( 3, 1, 0, true );
     menu.update( doc );

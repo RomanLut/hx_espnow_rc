@@ -7,6 +7,7 @@
 
 static LuaMenu menu;
 static bool ready;
+static int menuIndex = -1;
 
 //Only Enable WiFi overrides CH16, for one software restart.
 struct WifiRequest { uint32_t magic; int source; };
@@ -44,10 +45,11 @@ void initLuaSettings()
     }
 }
 
-//Keep the original file and in-memory profile intact until the new file is complete.
-static bool saveProfile( int index, JsonDocument& profile )
+//Keep the original file intact until the new file is complete.
+static bool writeProfile( int index, JsonDocument& profile )
 {
-    DynamicJsonDocument edited( JSON_BUFFER_SIZE );
+    //There is not much free memory in ELRS mode: do not allocate the full JSON_BUFFER_SIZE.
+    DynamicJsonDocument edited( profile.memoryUsage() + 512 );
     if ( !edited.set( profile ) ) return false;
     menu.update( edited );
     size_t size = measureJson( edited );
@@ -81,7 +83,16 @@ static bool saveProfile( int index, JsonDocument& profile )
     return true;
 }
 
-static uint8_t statusFrame( HXCRSFPort& port, uint8_t origin, uint8_t* frame )
+static bool saveProfile( int index, JsonDocument& profile )
+{
+    if ( !menu.edited() ) return true;
+    bool success = writeProfile( index, profile );
+    if ( success ) menu.update( profile );
+    menu.onSaved( success );
+    return success;
+}
+
+static uint8_t statusFrame( HXCRSFPort& port, uint8_t origin, uint8_t* frame, bool disarmed )
 {
     static HXCRSFPort::Stats previous = {};
     HXCRSFPort::Stats stats = port.getStats();
@@ -90,7 +101,13 @@ static uint8_t statusFrame( HXCRSFPort& port, uint8_t origin, uint8_t* frame )
     previous = stats;
     uint8_t flags = menu.isELRS() ? ModeELRS::instance.luaStatus() : 0;
     uint8_t data[24] = { (uint8_t)min( errors, 255U ), (uint8_t)( received >> 8 ), (uint8_t)received, flags, 0 };
-    if ( flags & 4 ) strcpy( (char*)data + 4, "Model mismatch" );
+    const char* warning = "";
+    if ( menu.failed() ) warning = "Save failed";
+    else if ( menu.edited() && !disarmed ) warning = "Lower CH5 to save";
+    else if ( flags & 4 ) warning = "Model mismatch";
+    //The script shows the text if any flag above bit 1 is set.
+    if ( warning[0] && !( flags & 4 ) ) data[3] |= 8;
+    strcpy( (char*)data + 4, warning );
     return HXCRSFBuildResponse( frame, CRSF_FRAMETYPE_ELRS_STATUS, origin, data, 5 + strlen( (char*)data + 4 ) );
 }
 
@@ -118,28 +135,37 @@ void processLuaSettings( RadioInput& input )
     int index = manager.getCurrentProfileIndex();
     if ( !ready )
     {
-        menu.begin( *profile, index );
+        //Keep the edits which are not saved yet if CRSF was lost for a while.
+        if ( menuIndex != index ) menu.begin( *profile, index );
+        menuIndex = index;
         port.setMenu( menu.count(), menu.isELRS() );
         ready = true;
     }
 
+    const bool disarmed = channels->channelValue[4] < 1500;
     HXCRSFRequest request;
-    if ( !port.takeRequest( request ) ) return;
+    if ( !port.takeRequest( request ) )
+    {
+        if ( !ModeELRS::instance.isApplying() && menu.needsSave( millis(), disarmed ) && saveProfile( index, *profile ) )
+        {
+            ModeELRS::instance.applySettings( profile );
+        }
+        return;
+    }
     uint8_t frame[CRSF_FRAME_SIZE_MAX];
     if ( request.write && request.id == 0 && request.value == 0 )
     {
-        port.setResponse( frame, statusFrame( port, request.origin, frame ) );
+        port.setResponse( frame, statusFrame( port, request.origin, frame, disarmed ) );
         return;
     }
 
-    LuaMenu::Action action = menu.handle( request, millis(), channels->channelValue[4] < 1500 );
-    bool restart = action != LuaMenu::NONE;
-    if ( action == LuaMenu::START_WIFI && !configProfileValid() )
+    bool restart = menu.handle( request, millis(), disarmed );
+    if ( restart && !configProfileValid() )
     {
         menu.finish( "Check profile 10" );
         restart = false;
     }
-    else if ( action == LuaMenu::APPLY_CHANGES && !saveProfile( index, *profile ) )
+    else if ( restart && !saveProfile( index, *profile ) )
     {
         menu.finish( "Save failed" );
         restart = false;
@@ -147,7 +173,7 @@ void processLuaSettings( RadioInput& input )
     port.setResponse( frame, menu.entry( request, frame ) );
     if ( restart )
     {
-        if ( action == LuaMenu::START_WIFI ) nextBoot = { WIFI_MAGIC, source };
+        nextBoot = { WIFI_MAGIC, source };
         ModeBase::currentModeHandler->rebootToRequestedProfile();
     }
 }

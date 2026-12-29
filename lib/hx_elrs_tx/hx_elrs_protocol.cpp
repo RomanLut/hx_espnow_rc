@@ -9,7 +9,7 @@
 
 #define ELRS_SYNC_MS_DISCONNECTED   1000
 #define ELRS_SYNC_MS_CONNECTED      5000
-#define ELRS_ANNOUNCE_COUNT         3
+#define ELRS_ANNOUNCE_COUNT         8       //receiver which misses all of them is lost until power off
 
 //Only rates with 8 bytes packets
 const ELRSTxRate HX_ELRS_RATES[ELRS_RATES_COUNT] =
@@ -42,6 +42,7 @@ void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t te
     this->rate = rate;
     this->nextRate = rate;
     this->announceCount = 0;
+    this->announcement = false;
     memmove(this->uid, uid, 6);
     this->telemetryRatio = telemetryRatio;
     this->hybridSwitches = hybridSwitches;
@@ -95,6 +96,14 @@ void ELRSTxProtocol::announceRate(const ELRSTxRate* rate)
 
 //=====================================================================
 //=====================================================================
+void ELRSTxProtocol::packetSent()
+{
+    if (this->announcement && this->announceCount) this->announceCount--;
+    this->announcement = false;
+}
+
+//=====================================================================
+//=====================================================================
 void ELRSTxProtocol::changeRate(uint8_t telemetryRatio)
 {
     const uint8_t mask = this->modelMask;
@@ -141,6 +150,7 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
     //New rate is announced on any frequency.
     const int position = this->slot % this->rate->hop;
     const bool announce = this->announceCount && ((position == 1) || (position == 2));
+    this->announcement = announce;
     if (announce ||
         ((this->getFrequency() == ELRS_FREQ_SYNC) &&
         (this->syncSlot / 2 <= position) &&
@@ -165,7 +175,6 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
         packet[5] = this->uid[4];
         packet[6] = this->uid[5] ^ this->modelMask;
         this->finishPacket(packet, true);
-        if (announce) this->announceCount--;
         return true;
     }
 

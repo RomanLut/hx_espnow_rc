@@ -22,6 +22,12 @@ private:
     bool modelMismatch;
     bool haveStatistics;
     uint8_t rateCode;
+    int rateHz;
+    enum ApplyState { APPLY_NONE, APPLY_WAIT, APPLY_ANNOUNCE };
+    ApplyState applyState;
+    unsigned long applyTime;
+    bool applyConnected;        //receiver was connected when settings were changed
+    JsonDocument* applyJson;
     int trim;
     float trimError;            //average, ppm
     int trimSamples;
@@ -30,6 +36,9 @@ private:
     static int getTelemetryRatio( JsonDocument* json, int rate );
     static void invalidParameter( const char* name );
 
+    bool startRadio( JsonDocument* json );
+    static int getRate( JsonDocument* json );
+    void processApply();
     void updateLed( bool haveChannels );
     void updateTrimProposal( const ELRSTelemetryState& state );
     void getLinkStatistics( const ELRSTelemetryState& state, HXCRSFLinkStatistics* stats );
@@ -48,6 +57,11 @@ public:
     uint8_t luaStatus() const { return ( wasConnected ? 1 : 0 ) | ( modelMismatch ? 4 : 0 ); }
 
     void start( JsonDocument* json, HC06Interface* externalBTSerial );
+
+    //Changed settings of the running mode. Interrupts the link. Connected receiver is moved to the new rate first,
+    //so it takes some time. The module is restarted if there is not enough memory to change the settings on the fly.
+    void applySettings( JsonDocument* json );
+    bool isApplying() const { return applyState != APPLY_NONE; }
 
     void loop(
         const HXChannels* channels,

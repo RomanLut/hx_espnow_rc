@@ -18,6 +18,10 @@
 #define LINK_PERIOD_MS      100     //link statistics for RC transmitter
 #define OUTPUT_LINK_PERIOD_MS 240   //link statistics for HC-06 or USB serial, the same as in ExpressLRS
 
+#define APPLY_WAIT_MS       10000   //for the link after the profile was saved
+#define APPLY_BLIND_MS      1000    //the same, if there is no telemetry
+#define APPLY_ANNOUNCE_MS   1000
+
 #define TRIM_SAMPLES_MIN    600     //100ms each. The crystal has to warm up
 #define TRIM_AVERAGE        100     //samples
 #define TRIM_MAGIC          0x454C5254
@@ -119,14 +123,77 @@ void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
     this->haveStatistics = false;
     this->trimError = 0;
     this->trimSamples = 0;
+    this->applyState = APPLY_NONE;
     this->radio.clearChannels();
 
+    this->startRadio( json );
+}
+
+//=====================================================================
+//=====================================================================
+int ModeELRS::getRate( JsonDocument* json )
+{
+    const int rate = (*json)["elrs_rate"] | DEFAULT_RATE;
+    return ELRSTxProtocol::findRate( rate ) ? rate : DEFAULT_RATE;
+}
+
+//=====================================================================
+//=====================================================================
+void ModeELRS::applySettings( JsonDocument* json )
+{
+    this->applyJson = json;
+    this->applyTime = millis();
+    this->applyConnected = this->wasConnected;
+    this->applyState = APPLY_WAIT;
+}
+
+//=====================================================================
+//=====================================================================
+//Receiver stays on its rate until power off, so it has to hear about the new rate while it is still connected.
+//Saving of the profile has just stopped the radio for a while: wait until the link works again.
+void ModeELRS::processApply()
+{
+    if ( this->applyState == APPLY_NONE ) return;
+
+    const int rate = getRate( this->applyJson );
+    const unsigned long elapsed = millis() - this->applyTime;
+
+    if ( this->radio.isRunning() && ( rate != this->rateHz ) )
+    {
+        if ( this->applyState == APPLY_WAIT )
+        {
+            //without telemetry it is not known if there is a receiver
+            const bool ready = this->applyConnected ? this->wasConnected && ( (int32_t)( this->radio.getLastTelemetryTime() - this->applyTime ) > 0 ) : elapsed >= APPLY_BLIND_MS;
+            if ( !ready && ( elapsed < APPLY_WAIT_MS ) ) return;
+
+            this->radio.announceRate( rate );
+            this->applyTime = millis();
+            this->applyState = APPLY_ANNOUNCE;
+            return;
+        }
+        if ( !this->radio.isRateAnnounced() && ( elapsed < APPLY_ANNOUNCE_MS ) ) return;
+    }
+
+    this->applyState = APPLY_NONE;
+    this->trimError = 0;
+    this->trimSamples = 0;
+
+    //Memory for telemetry can not be extended while the radio is used. Do not go on without telemetry.
+    const bool haveMemory = !this->radio.isRunning() || !getTelemetryRatio( this->applyJson, rate ) || this->radio.haveTelemetryMemory( rate );
+    if ( !haveMemory || !this->startRadio( this->applyJson ) ) this->rebootToRequestedProfile();
+}
+
+//=====================================================================
+//=====================================================================
+//Returns false if the radio or its telemetry is not started
+bool ModeELRS::startRadio( JsonDocument* json )
+{
     const char* phrase = (*json)["elrs_phrase"] | "";
     if ( !phrase[0] )
     {
         //do not send anything
         invalidParameter( "elrs_phrase" );
-        return;
+        return true;
     }
 
     int rate = (*json)["elrs_rate"] | DEFAULT_RATE;
@@ -163,6 +230,7 @@ void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
         trim = 0;
     }
 
+    this->rateHz = rate;
     this->rateCode = ELRSTxProtocol::findRate( rate )->code;
     this->txPowerDbm = (uint8_t)( 10 * log10f( power ) + 0.5f );
 
@@ -175,6 +243,7 @@ void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
 
     esp_task_wdt_reset();
 
+    bool ok = false;
     if ( !this->radio.begin( uid, rate, ratio, hybrid, power ) )
     {
         ErrorLog::instance.write( "Unable to start ELRS radio\n" );
@@ -183,10 +252,15 @@ void ModeELRS::start( JsonDocument* json, HC06Interface* externalBTSerial )
     {
         ErrorLog::instance.write( "ELRS telemetry: not enough memory\n" );
     }
+    else
+    {
+        ok = true;
+    }
 
     esp_task_wdt_reset();
 
     HXRCLOG.printf( "ELRS: %d Hz, telemetry 1:%d, %s switches, %d mW\n", rate, ratio, hybrid ? "hybrid" : "wide", power );
+    return ok;
 }
 
 //=====================================================================
@@ -366,6 +440,7 @@ void ModeELRS::loop(
         this->outputLinkStatistics( state, externalBTSerial );
     }
     this->processFrames( externalBTSerial, sport );
+    this->processApply();
 
 #if HXRC_LOG_ENABLED
     if ( millis() - this->lastStats >= STATS_PERIOD_MS )

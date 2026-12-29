@@ -8,6 +8,8 @@
 #define CONFIG_PROFILE_INDEX 9
 
 #define JSON_BUFFER_SIZE 16384
+#define JSON_SPARE_SIZE 1024    //for changes of the loaded profile
+
 //=====================================================================
 //=====================================================================
 class TXProfileManager
@@ -17,6 +19,7 @@ private:
   DynamicJsonDocument json;
 
   void loadConfig( int profileIndex );
+  void readConfig( int profileIndex );
   void loadConfigProfile();
 public:
 

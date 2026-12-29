@@ -13,6 +13,8 @@ static int option( const int (&list)[N], int value, int fallback )
     return fallback;
 }
 
+#define SAVE_DELAY_MS 3000
+
 struct Parameter
 {
     const char* name;
@@ -47,13 +49,26 @@ void LuaMenu::begin( JsonDocument& json, int index )
     int trim = json["elrs_frequency_trim"] | 0;
     values[TRIM] = trim >= -100 && trim <= 100 ? trim : 0;
     memcpy( original, values, sizeof(values) );
-    command = 0;
+    changed = 0;
+    saveFailed = false;
     finish( "" );
 }
 
 bool LuaMenu::edited() const
 {
-    return memcmp( original + RATE, values + RATE, APPLY - RATE ) != 0;
+    return memcmp( original + RATE, values + RATE, WIFI_FOLDER - RATE ) != 0;
+}
+
+//Saving and applying interrupts the radio link: only while disarmed. After an error, wait for the next edit.
+bool LuaMenu::needsSave( uint32_t now, bool disarmed ) const
+{
+    return disarmed && !saveFailed && edited() && now - changed >= SAVE_DELAY_MS;
+}
+
+void LuaMenu::onSaved( bool success )
+{
+    saveFailed = !success;
+    if ( success ) memcpy( original, values, sizeof(values) );
 }
 
 void LuaMenu::update( JsonDocument& json ) const
@@ -81,49 +96,47 @@ void LuaMenu::finish( const char* result )
     message = result;
 }
 
-LuaMenu::Action LuaMenu::handle( const HXCRSFRequest& request, uint32_t now, bool disarmed )
+bool LuaMenu::handle( const HXCRSFRequest& request, uint32_t now, bool disarmed )
 {
     if ( confirming && now - clicked > 15000 ) finish( "Expired" );
-    if ( !request.write || request.id < RATE || request.id > count() || request.id == WIFI_FOLDER ) return NONE;
-    if ( request.id < APPLY )
+    if ( !request.write || request.id < RATE || request.id > count() || request.id == WIFI_FOLDER ) return false;
+    if ( request.id < WIFI_FOLDER )
     {
         finish( "" );
         int value = (int8_t)request.value;
         const Parameter& field = fields[request.id];
         if ( value >= field.low && value <= field.high ) values[request.id] = value;
-        return NONE;
+        changed = now;
+        saveFailed = false;
+        return false;
     }
 
     //CRSF command steps: click, ask for confirmation, confirm, cancel, query.
     if ( request.value == 1 )
     {
-        command = request.id;
-        bool wifi = command == ENABLE_WIFI;
         if ( !disarmed ) finish( "Lower CH5 first" );
-        else if ( !wifi && !edited() ) finish( "No changes" );
         else
         {
             confirming = true;
             requester = request.origin;
             clicked = now;
-            if ( wifi ) message = edited() ? "Discard edits and start WiFi?" : "Restart in WiFi mode?";
-            else message = "Save and restart?";
+            message = "Restart in WiFi mode?";
         }
     }
-    if ( !confirming || request.id != command || request.origin != requester ) return NONE;
+    if ( !confirming || request.origin != requester ) return false;
     if ( request.value == 5 ) finish( "" );
     if ( request.value == 4 )
     {
         finish( disarmed ? "Restarting" : "Lower CH5 first" );
-        if ( disarmed ) return command == ENABLE_WIFI ? START_WIFI : APPLY_CHANGES;
+        return disarmed;
     }
-    return NONE;
+    return false;
 }
 
 uint8_t LuaMenu::entry( const HXCRSFRequest& request, uint8_t* frame ) const
 {
     uint8_t id = request.id;
-    if ( id > count() || ( request.write && id != APPLY && id != ENABLE_WIFI ) ) return 0;
+    if ( id > count() || ( request.write && id != ENABLE_WIFI ) ) return 0;
     //Field id, remaining chunks, parent id, type, name, type-specific data.
     uint8_t data[192] = { id, 0, 0, 0 };
     size_t n = 4;
@@ -149,14 +162,14 @@ uint8_t LuaMenu::entry( const HXCRSFRequest& request, uint8_t* frame ) const
         text( fields[ACTIVE].name );
         text( active );
     }
-    else if ( id == APPLY || id == ENABLE_WIFI )
+    else if ( id == ENABLE_WIFI )
     {
-        if ( id == ENABLE_WIFI ) data[2] = WIFI_FOLDER;
+        data[2] = WIFI_FOLDER;
         data[3] = 13;
-        text( id == ENABLE_WIFI ? "Enable WiFi" : "Apply & restart" );
-        byte( command == id && confirming ? 3 : 0 );
+        text( "Enable WiFi" );
+        byte( confirming ? 3 : 0 );
         byte( 50 ); //query timeout in 10 ms ticks
-        text( command == id ? message : "" );
+        text( message );
     }
     else
     {
