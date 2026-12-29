@@ -65,6 +65,8 @@ Supported CRSF baud rates: **400000** (recommended and default), **115200**, **9
 
 With SBUS input, the module converts supported CRSF telemetry from the flight controller to S.Port for the radio. With CRSF input, it forwards CRSF frames from the flight controller to the radio unchanged.
 
+Telemetry is also shared over the **HC-06** Bluetooth module as CRSF.
+
 ## CRSF
 
 The radio receives flight controller telemetry and the following link statistics.
