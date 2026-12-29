@@ -23,6 +23,7 @@ public:
     unsigned long lastReceivedTimeMs;
 
     uint16_t prevPacketId;
+    bool havePrevPacketId;    //false until the first packet
     uint16_t prevSequenceId;  //successfully received sequence id
     //total number of packets recevied (excluding invalid/crc)
     uint16_t packetsReceived; 

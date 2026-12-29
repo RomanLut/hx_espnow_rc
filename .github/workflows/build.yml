@@ -33,6 +33,8 @@ jobs:
           "$RUNNER_TEMP/tests/crsf"
           g++ -Wall -Wextra -fsanitize=address,undefined -Ilib/hx_crsf -isystem lib/c_library_v2 -o "$RUNNER_TEMP/tests/mavlink" lib/hx_mavlink_telemetry/test/hx_mavlink_telemetry_test.cpp lib/hx_mavlink_telemetry/hx_mavlink_telemetry.cpp lib/hx_crsf/hx_crsf_protocol.cpp
           "$RUNNER_TEMP/tests/mavlink"
+          g++ -Wall -Wextra -fsanitize=address,undefined -Ilib/hx_espnow_rc/test/stubs -o "$RUNNER_TEMP/tests/stats" lib/hx_espnow_rc/test/hx_espnow_rc_stats_test.cpp lib/hx_espnow_rc/HX_ESPNOW_RC_ReceiverStats.cpp
+          "$RUNNER_TEMP/tests/stats"
           g++ -O2 -Wall -Ilib/hx_elrs_tx -o "$RUNNER_TEMP/tests/elrs" lib/hx_elrs_tx/test/hx_elrs_downlink_test.cpp lib/hx_elrs_tx/hx_elrs_protocol.cpp lib/hx_elrs_tx/hx_elrs_downlink.cpp lib/hx_elrs_tx/hx_elrs_lora_decoder.cpp
           "$RUNNER_TEMP/tests/elrs"
           g++ -Wall -Wextra tools/test_receiver_settings.cpp -o "$RUNNER_TEMP/tests/receiver"

@@ -26,6 +26,7 @@ Fixed:
 
 - SBUS input of the external module could stop after its buffer was full.
 - Channel 16 at maximum selected a profile which does not exist.
+- Link quality of received packets did not count lost packets, and was near 100% until the link was lost. It is **RXSI** (S.Port) or **TQly** (CRSF) on RC controller, and RSSI which receivers pass to the flight controller. Lower values than before are expected.
 - Xiro Mini mode did not read the documented `drone` setting. Not tested with a drone.
 
 When updating:

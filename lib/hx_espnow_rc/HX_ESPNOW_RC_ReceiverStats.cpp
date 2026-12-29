@@ -1,5 +1,8 @@
 #include "HX_ESPNOW_RC_ReceiverStats.h"
 
+//20 seconds at 50Hz. A bigger gap means that the other device was restarted, or was out of range for long.
+#define HXRC_PACKETS_GAP_MAX    1000
+
 
 //=====================================================================
 //=====================================================================
@@ -16,7 +19,8 @@ void HXRCReceiverStats::reset()
     
     this->lastReceivedTimeMs = t - DEFAULT_FAILSAFE_PERIOD_MS;
 
-    this->prevPacketId = 0xffff;
+    this->prevPacketId = 0;
+    this->havePrevPacketId = false;
     this->prevSequenceId = 0;
     this->packetsReceived = 0;
     this->packetsLost = 0;
@@ -137,13 +141,15 @@ bool HXRCReceiverStats::onPacketReceived( uint16_t packetId, uint16_t sequenceId
         }
     }
 
-    delta = this->prevPacketId - packetId;
-    if ( delta > 1 )
+    //packetId overflows, so compare the difference only
+    delta = packetId - this->prevPacketId;
+    if ( this->havePrevPacketId && ( delta > 1 ) && ( delta <= HXRC_PACKETS_GAP_MAX ) )
     {
         this->packetsLost += delta-1;
     }
 
     this->prevPacketId = packetId;
+    this->havePrevPacketId = true;
     this->lastReceivedTimeMs = millis();
 
     this->remoteRSSIDbm = RSSIDbm;
