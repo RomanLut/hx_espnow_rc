@@ -23,6 +23,7 @@ Open source RC link based on ESP-NOW for ESP32 and ESP8266 https://romanlut.gith
 - [x] PPM output
 - [x] Mavlink RC
 - [x] external module for Jumper T-Lite: ExpressLRS transmitter mode
+- [x] external module for Jumper T-Lite: Lua script with link statistics
 
 
 # hx_espnow_rc
@@ -60,6 +61,8 @@ You can build **transmitter module for RC Controller with External module bay**,
 - *module for Radiomaster TX16s JR bay [todo]*
 
 The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [/doc/mode_elrs.md](/doc/mode_elrs.md)
+
+Lua script for Jumper T-Lite shows link quality, signal, noise and lost packets: [/doc/lua_telemetry.md](/doc/lua_telemetry.md)
 
 ## Receivers
 

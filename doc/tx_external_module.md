@@ -146,6 +146,10 @@ With an ELRS profile active, open **Tools → ExpressLRS → WiFi Connectivity �
 
 Connect to the module’s WiFi network (default `hxrct`) and open [192.168.4.1](http://192.168.4.1/). Power cycle the module to resume the profile selected by CH16.
 
+## Link statistics
+
+Telemetry script shows quality of the link, lost packets and MAVLink counters on the RC controller. See [Link statistics](lua_telemetry.md).
+
 # Profile selection with CH16
 
 Module can work in multiple modes. Mode is configured in profile. Profile is selected depending on CH16 value from RC Controller. Configure CH16 mixer to output constant value in OpenTX (use MAX with Weight 0 and adjust Offset).

@@ -37,6 +37,8 @@ jobs:
           "$RUNNER_TEMP/tests/stats"
           g++ -Wall -Wextra -fsanitize=address,undefined -Ilib/hx_crsf -o "$RUNNER_TEMP/tests/lua" lib/hx_lua_telemetry/test/hx_lua_telemetry_test.cpp lib/hx_lua_telemetry/hx_lua_telemetry.cpp lib/hx_crsf/hx_crsf_protocol.cpp
           "$RUNNER_TEMP/tests/lua"
+          sudo apt-get install -y -q lua5.2
+          lua5.2 lua/test/hxrc_test.lua
           g++ -O2 -Wall -Ilib/hx_elrs_tx -o "$RUNNER_TEMP/tests/elrs" lib/hx_elrs_tx/test/hx_elrs_downlink_test.cpp lib/hx_elrs_tx/hx_elrs_protocol.cpp lib/hx_elrs_tx/hx_elrs_downlink.cpp lib/hx_elrs_tx/hx_elrs_lora_decoder.cpp
           "$RUNNER_TEMP/tests/elrs"
           g++ -Wall -Wextra tools/test_receiver_settings.cpp -o "$RUNNER_TEMP/tests/receiver"
