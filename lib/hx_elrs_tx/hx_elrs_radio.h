@@ -115,7 +115,7 @@ public:
     static void uidFromPhrase(const char* phrase, uint8_t* uid);
 
     //telemetryRatio: 0, 2, 4...128
-    bool begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, bool hybridSwitches, int powerMw);
+    bool begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, ELRSSwitchMode switchMode, int powerMw);
     void end();
 
     //Is there enough memory for telemetry at this rate? It can be allocated only before the first begin():

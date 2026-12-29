@@ -60,6 +60,8 @@ int main()
         if ( id == 1 ) assert( field[1] == 12 && !strcmp( (char*)field + 2, "Active Prof." ) &&
                                !strcmp( (char*)field + 15, "8" ) );
         if ( id == 2 ) assert( !strcmp( (char*)field + 2, "Packet Rate" ) );
+        if ( id == 2 ) assert( !strcmp( (char*)field + 14, "50Hz;100Hz Full;150Hz;250Hz;333Hz Full;500Hz" ) );
+        if ( id == 5 ) assert( !strcmp( (char*)field + 14, "Wide;Hybrid" ) );
         if ( id == 3 ) assert( !strcmp( (char*)field + 14, "Std;Off;1:2;1:4;1:8;1:16;1:32;1:64;1:128" ) );
     }
 
@@ -80,10 +82,11 @@ int main()
     write( 9, 1, 17000, true );
     assert( !menu.handle( { 0xEA, 9, 4, true }, 17002, true ) );
     assert( write( 9, 4, 17003, true ) && !write( 9, 4, 17004, true ) );
-    write( 2, 4, 0, true );
+    write( 2, 6, 0, true );
+    write( 5, 2, 0, true );
     write( 7, 101, 0, true );
     assert( !menu.edited() && !menu.needsSave( 100000, true ) );
-    write( 2, 3, 0, true );
+    write( 2, 5, 0, true );
     write( 3, 3, 0, true );
     write( 4, 5, 0, true );
     write( 5, 1, 0, true );
@@ -109,6 +112,37 @@ int main()
     write( 3, 0, 0, true );
     menu.update( doc );
     assert( doc["elrs_telemetry"] == "STD" );
+
+    //Full packet rates have other switch modes
+    menu.onSaved( true );
+    write( 2, 4, 0, true );
+    menu.update( doc );
+    assert( doc["elrs_rate"] == 333 && doc["elrs_switch_mode"] == "16CH" );
+    {
+        uint8_t b[64];
+        int n = menu.entry( { 0xEA, 5, 0, false }, b );
+        assert( HXCRSFIsFrameValid( b, n ) && !strcmp( (char*)b + 7 + 14, "8ch;16ch Rate/2;12ch Mixed" ) );
+    }
+    write( 5, 3, 0, true );
+    write( 5, 2, 0, true );
+    menu.update( doc );
+    assert( doc["elrs_switch_mode"] == "12CH" );
+    menu.onSaved( true );
+    menu.begin( doc, 7 );
+    assert( !menu.edited() );
+    write( 2, 1, 0, true );
+    menu.update( doc );
+    assert( doc["elrs_rate"] == 100 && doc["elrs_switch_mode"] == "12CH" );
+    write( 2, 3, 0, true ); //there is no such mode at 250Hz
+    menu.update( doc );
+    assert( doc["elrs_rate"] == 250 && doc["elrs_switch_mode"] == "WIDE" );
+    menu.onSaved( true );
+    doc["elrs_switch_mode"] = "12CH";
+    menu.begin( doc, 7 );
+    write( 5, 1, 0, true );
+    menu.update( doc );
+    assert( doc["elrs_switch_mode"] == "HYBRID" );
+
     doc["transmitter_mode"] = "ESPNOW";
     menu.begin( doc, 0 );
     assert( menu.count() == 1 );

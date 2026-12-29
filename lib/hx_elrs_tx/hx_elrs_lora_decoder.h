@@ -5,7 +5,7 @@
 
 #include "hx_elrs_protocol.h"
 
-//Decoder for ExpressLRS LoRa packets: SF5 to SF8, 812.5kHz, 8 bytes, long interleaver.
+//Decoder for ExpressLRS LoRa packets: SF5 to SF8, 812.5kHz, 8 or 13 bytes, long interleaver.
 //There is no hardware access in this file, so it can be tested on PC.
 //
 //Input: I/Q samples at 1.625MS/s, two samples per chip, from the two sync chirps on.
@@ -24,7 +24,7 @@ typedef struct
     float score;            //power of the strongest tone relative to the average
     int spare;              //bits of redundancy, -1: none was needed
     int wrong;              //bits changed by correction
-    uint8_t packet[ELRS_PACKET_SIZE];
+    uint8_t packet[ELRS_PACKET_SIZE_MAX];
 } ELRSLoraResult;
 
 //Checksum of the packet
@@ -42,6 +42,7 @@ public:
 private:
     int sf;
     int cr;
+    int size;       //packet, bytes
     bool inverted;
     float trim;
 
@@ -53,7 +54,7 @@ private:
     float power[ELRS_SYMBOL_MAX];
     float upPower[ELRS_SYMBOL_MAX];
     uint8_t reverse[ELRS_SYMBOL_MAX];
-    float soft[8][2 * ELRS_PACKET_SIZE];
+    float soft[8][2 * ELRS_PACKET_SIZE_MAX];
 
     float fraction;
     float sum;

@@ -11,13 +11,15 @@
 #define ELRS_SYNC_MS_CONNECTED      5000
 #define ELRS_ANNOUNCE_COUNT         8       //receiver which misses all of them is lost until power off
 
-//Only rates with 8 bytes packets
+//333Hz and 100Hz are "Full" rates
 const ELRSTxRate HX_ELRS_RATES[ELRS_RATES_COUNT] =
 {
     {250,  4000, 27, 6, 8, 14, 8, 4},
     {150,  6666, 24, 7, 8, 12, 8, 4},
     { 50, 20000, 21, 8, 8, 12, 8, 2},
-    {500,  2000, 29, 5, 8, 12, 6, 4}
+    {500,  2000, 29, 5, 8, 12, 6, 4},
+    {333,  3003, 28, 5, 13, 12, 8, 4},
+    {100, 10000, 23, 7, 13, 12, 8, 4}
 };
 
 //=====================================================================
@@ -32,12 +34,12 @@ static int limit(int v, int low, int high)
 ELRSTxProtocol::ELRSTxProtocol()
 {
     const uint8_t zero[6] = {0};
-    this->init(zero, &HX_ELRS_RATES[0], 64, false);
+    this->init(zero, &HX_ELRS_RATES[0], 64, ELRS_SWITCHES_WIDE);
 }
 
 //=====================================================================
 //=====================================================================
-void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, bool hybridSwitches)
+void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, ELRSSwitchMode switchMode)
 {
     this->rate = rate;
     this->nextRate = rate;
@@ -45,7 +47,7 @@ void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t te
     this->announcement = false;
     memmove(this->uid, uid, 6);
     this->telemetryRatio = telemetryRatio;
-    this->hybridSwitches = hybridSwitches;
+    this->switchMode = switchMode;
     this->modelMask = 0;
     this->crcSeed = (((uint16_t)uid[4] << 8) | uid[5]) ^ (ELRS_VERSION << 8);
 
@@ -53,6 +55,7 @@ void ELRSTxProtocol::init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t te
     this->hopIndex = 0;
     this->syncSlot = 0;
     this->nextSwitch = 0;
+    this->highChannels = false;
     this->lastSyncTime = 0;
     this->syncSent = false;
 
@@ -107,7 +110,7 @@ void ELRSTxProtocol::packetSent()
 void ELRSTxProtocol::changeRate(uint8_t telemetryRatio)
 {
     const uint8_t mask = this->modelMask;
-    this->init(this->uid, this->nextRate, telemetryRatio, this->hybridSwitches);
+    this->init(this->uid, this->nextRate, telemetryRatio, this->switchMode);
     this->modelMask = mask;
 }
 
@@ -130,19 +133,81 @@ uint16_t ELRSTxProtocol::crc14(const uint8_t* data, int size, uint16_t crc)
 
 //=====================================================================
 //=====================================================================
+uint16_t ELRSTxProtocol::crc16(const uint8_t* data, int size, uint16_t crc)
+{
+    for (int i = 0; i < size; i++)
+    {
+        crc ^= (uint16_t)data[i] << 8;
+        for (int b = 0; b < 8; b++)
+        {
+            crc = crc & 0x8000 ? (crc << 1) ^ 0x3D65 : crc << 1;
+        }
+    }
+    return crc;
+}
+
+//=====================================================================
+//=====================================================================
+uint16_t ELRSTxProtocol::getChecksum(const uint8_t* packet, int size, uint16_t seed)
+{
+    if (size == ELRS_PACKET_SIZE_FULL) return crc16(packet, ELRS_PACKET_SIZE_FULL - 2, seed);
+
+    uint8_t data[ELRS_PACKET_SIZE - 1];
+    memcpy(data, packet, sizeof(data));
+    data[0] &= 3;
+    return crc14(data, sizeof(data), seed);
+}
+
+//=====================================================================
+//=====================================================================
 void ELRSTxProtocol::finishPacket(uint8_t* packet, bool sync) const
 {
     //receiver finds the slot number of any other packet with crc
-    uint16_t crc = crc14(packet, 7, this->crcSeed ^ (sync ? 0 : this->slot));
+    const uint16_t crc = getChecksum(packet, this->rate->size, this->crcSeed ^ (sync ? 0 : this->slot));
+    if (isFull(this->rate))
+    {
+        packet[11] = (uint8_t)crc;
+        packet[12] = crc >> 8;
+        return;
+    }
     packet[0] |= (crc >> 8) << 2;
     packet[7] = (uint8_t)crc;
 }
 
 //=====================================================================
 //=====================================================================
+//4 values of 10 bits => 5 bytes
+static void pack4x10(uint8_t* data, const uint16_t* values)
+{
+    uint64_t bits = 0;
+    for (int i = 0; i < 4; i++) bits |= (uint64_t)(values[i] & 1023) << (10 * i);
+    for (int i = 0; i < 5; i++) data[i] = (uint8_t)(bits >> (8 * i));
+}
+
+//=====================================================================
+//=====================================================================
+//Channels are sent as they are, without the lowest bit
+void ELRSTxProtocol::packFull(uint8_t* packet, const uint16_t* channels, uint8_t powerCode, bool ack)
+{
+    const bool high = this->highChannels;
+    if (this->switchMode != ELRS_SWITCHES_8CH) this->highChannels = !high;
+
+    packet[0] = ELRS_PACKET_RC | (ack ? 0x04 : 0) | ((limit(powerCode, 1, 8) - 1) << 3) | (high ? 0x40 : 0) | (channels[4] > 992 ? 0x80 : 0);
+
+    const int first = high && (this->switchMode == ELRS_SWITCHES_16CH) ? 8 : 0;
+    const int second = !high ? 4 : this->switchMode == ELRS_SWITCHES_16CH ? 12 : 8;
+    uint16_t values[4];
+    for (int i = 0; i < 4; i++) values[i] = limit(channels[first + i], 0, 2047) >> 1;
+    pack4x10(packet + 1, values);
+    for (int i = 0; i < 4; i++) values[i] = limit(channels[second + i], 0, 2047) >> 1;
+    pack4x10(packet + 6, values);
+}
+
+//=====================================================================
+//=====================================================================
 bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint8_t powerCode, bool ack, bool connected, uint32_t timeMs)
 {
-    memset(packet, 0, 8);
+    memset(packet, 0, this->rate->size);
 
     uint32_t interval = connected ? ELRS_SYNC_MS_CONNECTED : ELRS_SYNC_MS_DISCONNECTED;
 
@@ -171,28 +236,33 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
         packet[1] = this->hopIndex;
         packet[2] = this->slot;
         packet[3] = announce ? this->nextRate->code : this->rate->code;
-        packet[4] = (this->hybridSwitches ? 1 : 0) | (ratioCode << 1);
+        //There is one bit for the mode. Receiver finds 12CH by the packets themselves.
+        packet[4] = (this->switchMode == ELRS_SWITCHES_HYBRID ? 1 : 0) | (ratioCode << 1);
         packet[5] = this->uid[4];
         packet[6] = this->uid[5] ^ this->modelMask;
         this->finishPacket(packet, true);
         return true;
     }
 
+    if (isFull(this->rate))
+    {
+        this->packFull(packet, channels, powerCode, ack);
+        this->finishPacket(packet, false);
+        return false;
+    }
+
     packet[0] = ELRS_PACKET_RC;
 
-    uint64_t bits = 0;
+    uint16_t values[4];
     for (int i = 0; i < 4; i++)
     {
         int v = limit(channels[i], 172, 1811);
-        bits |= (uint64_t)(((v - 172) * 1023 * 2 / (1811 - 172) + 1) / 2) << (10 * i);
+        values[i] = ((v - 172) * 1023 * 2 / (1811 - 172) + 1) / 2;
     }
-    for (int i = 0; i < 5; i++)
-    {
-        packet[1 + i] = (uint8_t)(bits >> (8 * i));
-    }
+    pack4x10(packet + 1, values);
 
     uint8_t switches;
-    if (this->hybridSwitches)
+    if (this->switchMode == ELRS_SWITCHES_HYBRID)
     {
         //3 bits: number of the switch, 3 bits: position. The last one has 4 bits.
         int v = channels[5 + this->nextSwitch];

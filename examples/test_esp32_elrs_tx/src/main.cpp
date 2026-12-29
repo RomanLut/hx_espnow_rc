@@ -3,7 +3,7 @@
 
 //Commands, 115200 baud, one per line:
 //BIND phrase       binding phrase, is not stored
-//SET rate telemetry_ratio hybrid(0,1) power_mw hold(0,1) trim_ppm channel_1
+//SET rate telemetry_ratio switch_mode(0..2, see ELRSSwitchMode) power_mw hold(0,1) trim_ppm channel_1
 //START, STOP
 //RATE rate telemetry_ratio     move connected receiver to another rate
 //STAT              prints and resets counters, prints telemetry of the receiver
@@ -15,7 +15,7 @@ static uint8_t uid[6];
 static bool bound = false;
 static int rate = 250;
 static int ratio = 64;
-static int hybrid = 0;
+static int switchMode = 0;
 static int power = 10;
 static int hold = 0;
 static int trim = 0;
@@ -72,14 +72,14 @@ static void processCommand(char* line)
     }
     else if (!strncmp(line, "SET ", 4))
     {
-        sscanf(line + 4, "%d %d %d %d %d %d %d", &rate, &ratio, &hybrid, &power, &hold, &trim, &fixed);
-        Serial.printf("OK SET %d Hz 1:%d hybrid=%d %d mW hold=%d trim=%d\n", rate, ratio, hybrid, power, hold, trim);
+        sscanf(line + 4, "%d %d %d %d %d %d %d", &rate, &ratio, &switchMode, &power, &hold, &trim, &fixed);
+        Serial.printf("OK SET %d Hz 1:%d switches=%d %d mW hold=%d trim=%d\n", rate, ratio, switchMode, power, hold, trim);
     }
     else if (!strcmp(line, "START"))
     {
         radio.setHoldTx(hold);
         radio.setTrim(trim);
-        bool ok = bound && radio.begin(uid, rate, ratio, hybrid, power);
+        bool ok = bound && radio.begin(uid, rate, ratio, (ELRSSwitchMode)constrain(switchMode, 0, 2), power);
         Serial.println(ok ? "OK START" : "ERR START");
     }
     else if (!strncmp(line, "RATE ", 5))

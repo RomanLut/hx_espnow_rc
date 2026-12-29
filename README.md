@@ -64,6 +64,8 @@ The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [/d
 
 Lua script for Jumper T-Lite shows link quality, signal, noise and lost packets: [/doc/lua_telemetry.md](/doc/lua_telemetry.md)
 
+Settings of ExpressLRS mode can be changed on the RC controller with the official ExpressLRS Lua script: [/doc/lua_expresslrs.md](/doc/lua_expresslrs.md)
+
 ## Receivers
 
 **SBUS wihh transparent bidirectional telemetry**

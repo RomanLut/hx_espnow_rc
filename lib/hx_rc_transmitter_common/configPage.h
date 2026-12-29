@@ -103,10 +103,10 @@ const MODES={
 ELRS:{t:'ExpressLRS',s:'Controls ExpressLRS 4.x receivers, 2.4 GHz',i:p=>p.elrs_phrase?(p.elrs_rate||250)+' Hz, '+(p.elrs_power||100)+' mW':'!Binding phrase is not set',g:[
  {g:'Link',f:[
   {k:'elrs_phrase',l:'Binding phrase',t:'pass',d:'',req:1,h:'The same phrase as in the receiver.'},
-  {k:'elrs_rate',l:'Packet rate',t:'sel',d:250,o:[[50,'50 Hz, longest range'],[150,'150 Hz'],[250,'250 Hz'],[500,'500 Hz, lowest latency']],h:'Power cycle the receiver after changing.'},
+  {k:'elrs_rate',l:'Packet rate',t:'sel',d:250,o:[[50,'50 Hz, longest range'],[100,'100 Hz Full'],[150,'150 Hz'],[250,'250 Hz'],[333,'333 Hz Full'],[500,'500 Hz, lowest latency']],h:'Full: channels 5 and above have the same resolution as sticks. Power cycle the receiver after changing.'},
   {k:'elrs_power',l:'Transmitter power',t:'sel',d:100,o:[1,10,25,50,100,130].map(x=>[x,x+' mW'])}]},
  {g:'Channels and telemetry',f:[
-  {k:'elrs_switch_mode',l:'Switch mode',t:'sel',d:'WIDE',o:[['WIDE','Wide, 64 positions'],['HYBRID','Hybrid, 6 positions']],h:'Channel 5 always has 2 positions. Use it for arming.'},
+  {k:'elrs_switch_mode',l:'Switch mode',t:'sel',d:'WIDE',o:[['WIDE','Wide, 64 positions'],['HYBRID','Hybrid, 6 positions'],['8CH','Full: 8 channels'],['12CH','Full: 12 channels, 5 to 12 at half rate'],['16CH','Full: 16 channels at half rate']],h:'The last three are for Full packet rates, the first two for the others. Channel 5 is for arming.'},
   {k:'elrs_telemetry',l:'Telemetry',t:'sel',d:'STD',o:[['STD','Standard'],['OFF','Off'],...[128,64,32,16,8,4,2].map(x=>[x,'1:'+x])],h:'1:2 is the fastest for sensors, but takes half of the packets.'},
   {k:'elrs_model_id',l:'Model ID',t:'num',min:0,max:63,h:'0 to 63. Leave empty to switch model match off.'}]},
  {g:'Frequency',f:[{k:'elrs_frequency_trim',l:'Frequency correction, ppm',t:'num',d:0,min:-100,max:100,h:'-100 to 100. Recommended value is measured while the receiver is connected.'}]}]},

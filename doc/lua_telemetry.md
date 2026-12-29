@@ -6,6 +6,8 @@ Telemetry script **hxrc.lua** shows statistics of the link between the [external
 
 It is made for EdgeTX and 128x64 screens. Color screens are not supported.
 
+To change settings of ELRS mode, use the official ExpressLRS script. See [ExpressLRS Lua menu](lua_expresslrs.md).
+
 ## Installation
 
 1. Flash the external module with firmware of the same version.

@@ -7,11 +7,13 @@ The ESP32 works as an **ExpressLRS 4.x** transmitter for 2.4 GHz ExpressLRS rece
 The transmitter supports the following 2.4 GHz LoRa modes.
 
 - 50 Hz
+- 100 Hz Full
 - 150 Hz
 - 250 Hz (default)
+- 333 Hz Full
 - 500 Hz
 
-All four packet rates support both `WIDE` (default) and `HYBRID` switch modes.
+The packet rate defines which switch modes are available. See [switch modes](#switch-modes).
 
 Example **profileX.json**:
 ```json
@@ -29,17 +31,48 @@ Set the same binding phrase in the profile and in the receiver. Phrase of the re
 
 *Note: The phrase is stored in the profile as plain text. Do not publish the file with your phrase.*
 
+# Switch modes
+
+Full packet rates send more channel data in each packet: channels 5 and above have the same 10-bit resolution as the sticks, and up to 16 channels are available. The other packet rates have shorter packets.
+
+Channels 1 to 4 have 10 bits in all modes. They are sent in every packet, except in `16CH` mode. The other channels depend on the mode.
+
+| Packet rate | `elrs_switch_mode` | Channels | Resolution of the other channels | Sent |
+| --- | --- | --- | --- | --- |
+| 50, 150, 250, 500 | `"WIDE"` (default) | 12 | Channel 5: 2 positions. Channels 6 to 12: 64 positions | Channel 5 in every packet, the others in turn |
+| 50, 150, 250, 500 | `"HYBRID"` | 12 | Channel 5: 2 positions. Channels 6 to 11: 6 positions. Channel 12: 16 positions | Channel 5 in every packet, the others in turn |
+| 100, 333 (Full) | `"8CH"` (default) | 8 | 10 bits | Every packet |
+| 100, 333 (Full) | `"12CH"` | 12 | 10 bits | Channels 5 to 8 and 9 to 12 in turn |
+| 100, 333 (Full) | `"16CH"` | 16 | 10 bits | Channels 1 to 8 and 9 to 16 in turn |
+
+- Channel 5 is for arming in all modes. The receiver also gets its state in every packet.
+- Channels which are not sent do not follow the RC controller. After the mode is changed, they can keep their last value until the receiver is restarted. ExpressLRS receivers use channels 14 to 16 for arming state, link quality and RSSI, except in `16CH` mode, where they are ordinary channels.
+- In `16CH` mode the receiver also gets channel 16, which selects the profile of the [JR module](tx_external_module.md).
+- Full packets are longer. Use Full only if you need more resolution or channels: according to ExpressLRS sensitivity data, 250 Hz has longer range than 333 Hz Full, and 150 Hz has the same range as 100 Hz Full with lower latency.
+- If the mode does not belong to the packet rate, `"WIDE"` and `"8CH"`, `"HYBRID"` and `"16CH"` replace each other. `"12CH"` is replaced with `"WIDE"`.
+
+Example of a profile with 16 channels:
+```json
+{
+    "transmitter_mode" : "ELRS",
+    "elrs_phrase" : "my binding phrase",
+    "elrs_rate" : 333,
+    "elrs_switch_mode" : "16CH",
+    "elrs_power" : 100
+}
+```
+
 # Parameters
 
-On the JR module with CRSF input, use the [ExpressLRS Lua menu](tx_external_module.md#expresslrs-lua-menu) to edit the active profile from EdgeTX. Set the binding phrase in the profile file.
+On the JR module with CRSF input, use the [ExpressLRS Lua menu](lua_expresslrs.md) to edit the active profile from EdgeTX. Set the binding phrase in the profile file.
 
 | Parameter | Allowed values | Default | Description |
 | --- | --- | --- | --- |
 | `elrs_phrase` | String | Required | The binding phrase must match the receiver’s phrase. |
-| `elrs_rate` | `50`, `150`, `250`, `500` | `250` | Packet rate in Hz. Power cycle the receiver after changing it. |
+| `elrs_rate` | `50`, `100`, `150`, `250`, `333`, `500` | `250` | Packet rate in Hz. `100` and `333` are Full rates. Power cycle the receiver after changing it. |
 | `elrs_power` | `1`, `10`, `25`, `50`, `100`, `130` | `100` | Transmitter power in mW. |
-| `elrs_switch_mode` | `"WIDE"`, `"HYBRID"` | `"WIDE"` | ExpressLRS switch mode. |
-| `elrs_telemetry` | `"STD"`, `"OFF"`, `2`, `4`, `8`, `16`, `32`, `64`, `128` | `"STD"` | How often the transmitter pauses for receiver telemetry. |
+| `elrs_switch_mode` | `"WIDE"`, `"HYBRID"`, `"8CH"`, `"12CH"`, `"16CH"` | `"WIDE"`, or `"8CH"` with a Full packet rate | ExpressLRS [switch mode](#switch-modes). |
+| `elrs_telemetry` | `"STD"`, `"OFF"`, `2`, `4`, `8`, `16`, `32`, `64`, `128` | `"STD"` | How often the transmitter pauses for receiver telemetry. `"STD"` is 1:16 at 50 Hz, 1:32 at 100 and 150 Hz, 1:64 at 250 Hz, 1:128 at 333 and 500 Hz. |
 | `elrs_model_id` | `0` to `63` | Disabled | Enables Model Match. The receiver outputs channels only when its Model ID matches. |
 | `elrs_frequency_trim` | `-100` to `100` | `0` | ESP32 crystal correction in ppm. Usually unnecessary. See [frequency correction](#frequency-correction). |
 
@@ -59,7 +92,7 @@ If the receiver does not connect at all, try `-40` and `40`.
 
 The [JR module](tx_external_module.md) communicates with the RC controller over **CRSF** or **SBUS**. It detects the protocol and the CRSF baud rate automatically.
 
-Supported CRSF baud rates: **400000** (recommended and default), **115200**, **921600** and **1870000**. At 115200 baud, the radio sends only 62 channel updates per second. Use 400000 baud for a 250 Hz ExpressLRS link.
+Supported CRSF baud rates: **400000** (recommended and default), **115200**, **921600** and **1870000**. At 115200 baud, the radio sends only 62 channel updates per second. Use 400000 baud for an ExpressLRS link of 250 Hz or faster.
 
 # Telemetry
 
@@ -104,9 +137,7 @@ If the module does not get channels from RC controller, it stops transmitting. T
 
 # ExpressLRS Lua script
 
-The JR module supports the [official ExpressLRS Lua script](tx_external_module.md#expresslrs-lua-menu) over CRSF. Open **Tools → ExpressLRS** to edit protocol settings.
-
-The module silently ignores unsupported parameters and out-of-range values.
+The JR module supports the official ExpressLRS Lua script over CRSF. Open **Tools → ExpressLRS** to edit protocol settings. See [ExpressLRS Lua menu](lua_expresslrs.md).
 
 # License
 

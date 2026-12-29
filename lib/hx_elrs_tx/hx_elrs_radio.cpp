@@ -259,7 +259,7 @@ void ELRSTxRadio::buildToneTables()
 
 //=====================================================================
 //=====================================================================
-bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, bool hybridSwitches, int powerMw)
+bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, ELRSSwitchMode switchMode, int powerMw)
 {
     this->end();
 
@@ -282,7 +282,7 @@ bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, 
 
     if (!startPhy()) return false;
 
-    this->protocol.init(uid, rate, telemetryRatio, hybridSwitches);
+    this->protocol.init(uid, rate, telemetryRatio, switchMode);
     this->protocol.setModelId(this->modelId);
     return this->startTask();
 }
@@ -550,7 +550,7 @@ void ELRSTxRadio::run()
             }
             const uint32_t setupEnd = cycles();
 
-            uint8_t packet[8];
+            uint8_t packet[ELRS_PACKET_SIZE_MAX];
             const bool sync = this->protocol.buildPacket(packet, values, this->powerCode, this->downlink.getAck(), connected, millis());
             const int count = this->protocol.encode(packet, this->symbols);
             const uint32_t buildEnd = cycles();
@@ -658,7 +658,7 @@ void ELRSTxRadio::receiveTaskProc(void* param)
 bool ELRSTxRadio::checkTelemetry(const uint8_t* packet, void* context)
 {
     const ELRSTxRadio* radio = (const ELRSTxRadio*)context;
-    return ELRSDownlink::isValid(packet, radio->protocol.getCrcSeed(), radio->receiveSlot);
+    return ELRSDownlink::isValid(packet, radio->protocol.getRate()->size, radio->protocol.getCrcSeed(), radio->receiveSlot);
 }
 
 //=====================================================================
@@ -723,7 +723,7 @@ void ELRSTxRadio::receive()
     if (ok)
     {
         this->stats.telemetryPackets++;
-        this->downlink.process(result.packet);
+        this->downlink.process(result.packet, rate->size);
         this->lastTelemetryTime = millis();
         this->telemetry.connected = true;
         this->telemetry.downRssi = constrain((int)lrintf(level) - usedGain - RSSI_ZERO, -120, -5);

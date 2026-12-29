@@ -10,6 +10,12 @@
 #define ELRS_PIECE_LAST                 0
 #define ELRS_PIECE_RESYNC               127
 
+//Full rates
+#define ELRS_PIECE_SIZE_FULL            10
+#define ELRS_PIECE_RESYNC_FULL          31
+
+#define ELRS_STATISTICS_SIZE            4
+
 //=====================================================================
 //=====================================================================
 ELRSDownlink::ELRSDownlink()
@@ -31,44 +37,47 @@ void ELRSDownlink::reset()
 
 //=====================================================================
 //=====================================================================
-bool ELRSDownlink::isValid(const uint8_t* packet, uint16_t crcSeed, uint8_t slot)
+bool ELRSDownlink::isValid(const uint8_t* packet, int size, uint16_t crcSeed, uint8_t slot)
 {
-    uint8_t data[ELRS_PACKET_SIZE - 1];
-    memcpy(data, packet, sizeof(data));
-    data[0] &= 3;
-    const uint16_t crc = ((uint16_t)(packet[0] >> 2) << 8) | packet[7];
-    return ELRSTxProtocol::crc14(data, sizeof(data), crcSeed ^ slot) == crc;
+    const uint16_t crc = size == ELRS_PACKET_SIZE_FULL ?
+        packet[11] | ((uint16_t)packet[12] << 8) :
+        ((uint16_t)(packet[0] >> 2) << 8) | packet[7];
+    return ELRSTxProtocol::getChecksum(packet, size, crcSeed ^ slot) == crc;
 }
 
 //=====================================================================
 //=====================================================================
-void ELRSDownlink::process(const uint8_t* packet)
+void ELRSDownlink::process(const uint8_t* packet, int size)
 {
-    const uint8_t index = packet[1] & 127;
+    const bool full = size == ELRS_PACKET_SIZE_FULL;
+    const uint8_t index = full ? packet[0] >> 3 : packet[1] & 127;
+    const uint8_t resyncIndex = full ? ELRS_PIECE_RESYNC_FULL : ELRS_PIECE_RESYNC;
+    const int pieceSize = full ? ELRS_PIECE_SIZE_FULL : ELRS_PIECE_SIZE;
+    const uint8_t* const data = packet + (full ? 1 : 2);
     switch (packet[0] & 3)
     {
     case ELRS_PACKET_LINK_STATISTICS:
-        this->statistics.rssi1 = -(int8_t)(packet[2] & 127);
-        this->statistics.antenna = packet[2] >> 7;
-        this->statistics.rssi2 = -(int8_t)(packet[3] & 127);
-        this->statistics.modelMatch = (packet[3] & 128) != 0;
-        this->statistics.linkQuality = packet[4] & 127;
-        this->statistics.snr = (int8_t)packet[5] / 4;
+        this->statistics.rssi1 = -(int8_t)(data[0] & 127);
+        this->statistics.antenna = data[0] >> 7;
+        this->statistics.rssi2 = -(int8_t)(data[1] & 127);
+        this->statistics.modelMatch = (data[1] & 128) != 0;
+        this->statistics.linkQuality = data[2] & 127;
+        this->statistics.snr = (int8_t)data[3] / 4;
         this->haveStatistics = true;
-        this->processPiece(index, packet + 6, 1);
+        this->processPiece(index, resyncIndex, data + ELRS_STATISTICS_SIZE, pieceSize - ELRS_STATISTICS_SIZE);
         break;
 
     case ELRS_PACKET_DATA:
-        this->processPiece(index, packet + 2, ELRS_PIECE_SIZE);
+        this->processPiece(index, resyncIndex, data, pieceSize);
         break;
     }
 }
 
 //=====================================================================
 //=====================================================================
-void ELRSDownlink::processPiece(uint8_t index, const uint8_t* data, int size)
+void ELRSDownlink::processPiece(uint8_t index, uint8_t resyncIndex, const uint8_t* data, int size)
 {
-    if (index == ELRS_PIECE_RESYNC)
+    if (index == resyncIndex)
     {
         this->ack = !this->ack;
         this->nextPiece = 1;

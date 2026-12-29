@@ -100,6 +100,7 @@ void ELRSLoraDecoder::init(const ELRSTxRate* rate, bool inverted, int trimPpm)
 {
     this->sf = rate->sf;
     this->cr = rate->cr;
+    this->size = rate->size;
     this->inverted = inverted;
     this->trim = trimPpm * 1e-6f;
     this->sum = 1;
@@ -167,7 +168,7 @@ int ELRSLoraDecoder::getDataStart(const ELRSTxRate* rate)
 //=====================================================================
 int ELRSLoraDecoder::getLength(const ELRSTxRate* rate)
 {
-    return getDataStart(rate) + countSymbols(rate->sf, rate->cr * 2 * ELRS_PACKET_SIZE) * (2 << rate->sf);
+    return getDataStart(rate) + countSymbols(rate->sf, rate->cr * 2 * rate->size) * (2 << rate->sf);
 }
 
 //=====================================================================
@@ -326,8 +327,8 @@ int ELRSLoraDecoder::correct(int planes, uint8_t* packet) const
     };
 
     int wrong = 0;
-    memset(packet, 0, ELRS_PACKET_SIZE);
-    for (int k = 0; k < 2 * ELRS_PACKET_SIZE; k++)
+    memset(packet, 0, this->size);
+    for (int k = 0; k < 2 * this->size; k++)
     {
         unsigned hard = 0;
         for (int i = 0; i < planes; i++) hard |= (unsigned)(this->soft[i][k] > 0) << i;
@@ -356,7 +357,7 @@ int ELRSLoraDecoder::correct(int planes, uint8_t* packet) const
     }
 
     uint8_t white = 255;
-    for (int i = 0; i < ELRS_PACKET_SIZE; i++)
+    for (int i = 0; i < this->size; i++)
     {
         packet[i] ^= white;
         white = (uint8_t)((white << 1) | (((white >> 7) ^ (white >> 5) ^ (white >> 4) ^ (white >> 3)) & 1));
@@ -370,7 +371,7 @@ bool ELRSLoraDecoder::decode(const int16_t* iq, int count, float t, float window
 {
     const int sf = this->sf;
     const int chips = 1 << sf;
-    const int nibbles = 2 * ELRS_PACKET_SIZE;
+    const int nibbles = 2 * this->size;
     const int total = this->cr * nibbles;
     const int messageSymbols = countSymbols(sf, 4 * nibbles);
     const int symbols = countSymbols(sf, total);

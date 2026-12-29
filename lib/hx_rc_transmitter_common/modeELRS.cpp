@@ -57,7 +57,7 @@ void ModeELRS::invalidParameter( const char* name )
 int ModeELRS::getTelemetryRatio( JsonDocument* json, int rate )
 {
     //"Std" ratio of ExpressLRS
-    const int standard = rate >= 500 ? 128 : rate >= 250 ? 64 : rate >= 150 ? 32 : 16;
+    const int standard = rate >= 333 ? 128 : rate >= 250 ? 64 : rate >= 100 ? 32 : 16;
 
     JsonVariant value = (*json)["elrs_telemetry"];
     if ( value.isNull() || ( value == "STD" ) ) return standard;
@@ -68,6 +68,20 @@ int ModeELRS::getTelemetryRatio( JsonDocument* json, int rate )
 
     invalidParameter( "elrs_telemetry" );
     return standard;
+}
+
+//=====================================================================
+//=====================================================================
+//"Full" rates have their own switch modes. As in ExpressLRS, a mode is kept if only the rate was changed: WIDE - 8CH, HYBRID - 16CH.
+ELRSSwitchMode ModeELRS::getSwitchMode( JsonDocument* json, int rate )
+{
+    const char* value = (*json)["elrs_switch_mode"] | "WIDE";
+    if ( ( strcmp( value, "WIDE" ) == 0 ) || ( strcmp( value, "8CH" ) == 0 ) ) return ELRS_SWITCHES_WIDE;
+    if ( ( strcmp( value, "HYBRID" ) == 0 ) || ( strcmp( value, "16CH" ) == 0 ) ) return ELRS_SWITCHES_HYBRID;
+    if ( strcmp( value, "12CH" ) == 0 ) return ELRSTxProtocol::isFull( ELRSTxProtocol::findRate( rate ) ) ? ELRS_SWITCHES_12CH : ELRS_SWITCHES_WIDE;
+
+    invalidParameter( "elrs_switch_mode" );
+    return ELRS_SWITCHES_WIDE;
 }
 
 //=====================================================================
@@ -205,9 +219,7 @@ bool ModeELRS::startRadio( JsonDocument* json )
 
     int ratio = getTelemetryRatio( json, rate );
 
-    const char* switchMode = (*json)["elrs_switch_mode"] | "WIDE";
-    bool hybrid = strcmp( switchMode, "HYBRID" ) == 0;
-    if ( !hybrid && ( strcmp( switchMode, "WIDE" ) != 0 ) ) invalidParameter( "elrs_switch_mode" );
+    const ELRSSwitchMode switchMode = getSwitchMode( json, rate );
 
     int power = (*json)["elrs_power"] | DEFAULT_POWER;
     if ( !ELRSTxRadio::isPowerSupported( power ) )
@@ -244,7 +256,7 @@ bool ModeELRS::startRadio( JsonDocument* json )
     esp_task_wdt_reset();
 
     bool ok = false;
-    if ( !this->radio.begin( uid, rate, ratio, hybrid, power ) )
+    if ( !this->radio.begin( uid, rate, ratio, switchMode, power ) )
     {
         ErrorLog::instance.write( "Unable to start ELRS radio\n" );
     }
@@ -259,7 +271,8 @@ bool ModeELRS::startRadio( JsonDocument* json )
 
     esp_task_wdt_reset();
 
-    HXRCLOG.printf( "ELRS: %d Hz, telemetry 1:%d, %s switches, %d mW\n", rate, ratio, hybrid ? "hybrid" : "wide", power );
+    static const char* const names[2][3] = { { "WIDE", "HYBRID", "" }, { "8CH", "16CH", "12CH" } };
+    HXRCLOG.printf( "ELRS: %d Hz, telemetry 1:%d, %s, %d mW\n", rate, ratio, names[ELRSTxProtocol::isFull( ELRSTxProtocol::findRate( rate ) )][switchMode], power );
     return ok;
 }
 

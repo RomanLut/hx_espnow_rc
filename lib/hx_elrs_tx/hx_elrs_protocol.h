@@ -10,7 +10,9 @@
 #define ELRS_FREQ_COUNT         80      //2400.4MHz + 1MHz * n
 #define ELRS_FREQ_SYNC          40
 #define ELRS_HOPS_COUNT         240
-#define ELRS_PACKET_SIZE        8
+#define ELRS_PACKET_SIZE        8       //10-bit channels 1...4, the others with lower resolution
+#define ELRS_PACKET_SIZE_FULL   13      //"Full" rates: 8 channels, 10 bits each
+#define ELRS_PACKET_SIZE_MAX    ELRS_PACKET_SIZE_FULL
 
 //Symbols of the packet: value of up-chirp, or one of these
 #define ELRS_CHIRP_DOWN         1000
@@ -29,7 +31,17 @@ typedef struct
     uint8_t hop;            //packets on one frequency
 } ELRSTxRate;
 
-#define ELRS_RATES_COUNT 4
+//Meaning of the mode depends on the packet size of the rate
+enum ELRSSwitchMode : uint8_t
+{
+    ELRS_SWITCHES_WIDE = 0,     //12 channels. Channels 6...12: 64 positions
+    ELRS_SWITCHES_HYBRID = 1,   //12 channels. Channels 6...11: 6 positions, channel 12: 16 positions
+    ELRS_SWITCHES_8CH = 0,      //Full: 8 channels in every packet
+    ELRS_SWITCHES_16CH = 1,     //Full: channels 1...8 and 9...16 in turn
+    ELRS_SWITCHES_12CH = 2      //Full: channels 1...4 in every packet, 5...8 and 9...12 in turn
+};
+
+#define ELRS_RATES_COUNT 6
 extern const ELRSTxRate HX_ELRS_RATES[ELRS_RATES_COUNT];
 
 //=====================================================================
@@ -43,13 +55,14 @@ private:
     uint16_t crcSeed;
 
     uint8_t telemetryRatio;     //0 - no telemetry, otherwise power of 2, 2...128
-    bool hybridSwitches;
+    ELRSSwitchMode switchMode;
     uint8_t modelMask;
 
     uint8_t slot;               //"nonce" in ExpressLRS
     uint8_t hopIndex;
     uint8_t syncSlot;
     uint8_t nextSwitch;
+    bool highChannels;          //Full: the next packet contains the second half of channels
     uint32_t lastSyncTime;
     bool syncSent;
 
@@ -58,12 +71,14 @@ private:
     bool announcement;          //the last built packet announces new rate
 
     void finishPacket(uint8_t* packet, bool sync) const;
+    void packFull(uint8_t* packet, const uint16_t* channels, uint8_t powerCode, bool ack);
 
 public:
     ELRSTxProtocol();
 
-    void init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, bool hybridSwitches);
+    void init(const uint8_t* uid, const ELRSTxRate* rate, uint8_t telemetryRatio, ELRSSwitchMode switchMode);
     static const ELRSTxRate* findRate(int hz);
+    static bool isFull(const ELRSTxRate* rate) { return rate->size == ELRS_PACKET_SIZE_FULL; }
 
     //0...63: only receiver with the same number outputs channels, -1: disabled. Call after init().
     void setModelId(int id) { this->modelMask = id < 0 ? 0 : ~id & 63; }
@@ -86,7 +101,7 @@ public:
     uint8_t getFrequency() const { return this->hops[this->hopIndex]; }
     bool isTelemetrySlot() const { return this->telemetryRatio && ((this->slot & (this->telemetryRatio - 1)) == 0); }
 
-    //Packet for the current slot. Channels are in CRSF units, 172...1811. Returns true for SYNC packet.
+    //Packet for the current slot, getRate()->size bytes. Channels are in CRSF units, 172...1811. Returns true for SYNC packet.
     bool buildPacket(uint8_t* packet, const uint16_t* channels, uint8_t powerCode, bool ack, bool connected, uint32_t timeMs);
 
     void nextSlot();
@@ -98,4 +113,7 @@ public:
     bool isInverted() const { return (this->uid[5] & 1) == 0; }
 
     static uint16_t crc14(const uint8_t* data, int size, uint16_t crc);
+    static uint16_t crc16(const uint8_t* data, int size, uint16_t crc);
+    //Checksum of a whole packet. Its place in the packet is not included.
+    static uint16_t getChecksum(const uint8_t* packet, int size, uint16_t seed);
 };

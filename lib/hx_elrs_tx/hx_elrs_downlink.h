@@ -8,7 +8,7 @@
 //ExpressLRS 4.x: packets from receiver to transmitter.
 //There is no hardware access in this file, so it can be tested on PC.
 //
-//Packet contains link statistics, or 5 bytes of a CRSF frame.
+//Packet contains link statistics, or 5 bytes of a CRSF frame. On "Full" rates it is 10 bytes, and 6 more with link statistics.
 //Every accepted piece of a frame is confirmed with one bit in the packets to receiver, see getAck().
 
 #define ELRS_FRAME_SIZE_MAX     64
@@ -37,17 +37,18 @@ private:
     bool finished;
     bool ack;
 
-    void processPiece(uint8_t index, const uint8_t* data, int size);
+    void processPiece(uint8_t index, uint8_t resyncIndex, const uint8_t* data, int size);
 
 public:
     ELRSDownlink();
 
     void reset();
 
+    //size: ELRS_PACKET_SIZE or ELRS_PACKET_SIZE_FULL
     //slot: number of the slot in which the packet was received
-    static bool isValid(const uint8_t* packet, uint16_t crcSeed, uint8_t slot);
+    static bool isValid(const uint8_t* packet, int size, uint16_t crcSeed, uint8_t slot);
 
-    void process(const uint8_t* packet);
+    void process(const uint8_t* packet, int size);
 
     //has to be sent in every packet to receiver
     bool getAck() const { return this->ack; }

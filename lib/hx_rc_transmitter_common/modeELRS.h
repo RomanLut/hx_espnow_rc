@@ -34,6 +34,7 @@ private:
 
     static void setChannels( ELRSTxRadio* radio, const HXChannels* channels );
     static int getTelemetryRatio( JsonDocument* json, int rate );
+    static ELRSSwitchMode getSwitchMode( JsonDocument* json, int rate );
     static void invalidParameter( const char* name );
 
     bool startRadio( JsonDocument* json );

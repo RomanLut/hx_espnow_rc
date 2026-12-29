@@ -19,6 +19,8 @@ class LuaMenu
     uint8_t requester;
     const char* message;
 
+    static bool isFull( const int8_t* v );
+
 public:
     void begin( JsonDocument& json, int index );
     bool isELRS() const { return elrs; }
