@@ -1,6 +1,6 @@
 # SBUS output receiver with transparent telemetry stream based on ESP01/ESP01s board
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_sbus2.jpg "ESP01 sbus2")
+![alt text](esp01_sbus2.jpg "ESP01 sbus2")
 
 Receiver to be used with flight controller. Receives 15 channels and outputs SBUS signal.
 Transmits bidirectional transparent telemetry stream (can be used for Mavlink, LTM, MSP etc.). 
@@ -24,7 +24,7 @@ Failsafe flag is passed in SBUS packets. Channels retain last good values.
 
 # Connection diagram
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_sbus_connections.jpg "ESP01 sbus connections")
+![alt text](esp01_sbus_connections.jpg "ESP01 sbus connections")
 
 # Parts list
 
@@ -57,22 +57,22 @@ If ESP is still not able to boot, and boots with GPIO2 disconneted from FC, then
 
 4. Glue 3.3V LDO or small PCB with 3.3 LDO to the back of ESP01. Connect according to connection diagram above.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_33ldoboard.jpg "ESP01 LDO board")
+![alt text](esp01_33ldoboard.jpg "ESP01 LDO board")
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_33ldocut.jpg "ESP01 LDO cut")
+![alt text](esp01_33ldocut.jpg "ESP01 LDO cut")
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_ldo.jpg "ESP01 LDO")
+![alt text](esp01_ldo.jpg "ESP01 LDO")
 
 
    If FC has BEC which can provide 3.3V 170mA, LDO may not be required.
 
 5. Remove PCB antenna using dremel, leaving two small pins only:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_dremel.jpg "ESP01 dremel")
+![alt text](esp01_dremel.jpg "ESP01 dremel")
 
 6. Solder dipole or whip antenna
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_dipole.jpg "ESP01 dipole")
+![alt text](esp01_dipole.jpg "ESP01 dipole")
 
 7) Glue antenna wire using some epoxy 
 
@@ -91,9 +91,9 @@ Make sure you flash correct firmware. There are 3 types of ESP-01 board. See ref
 2. Temporary solder flash button according to connection diagram above.
 3. Connect to USB-UART adapter according the connection diagram below:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_usbuart_connection.jpg "ESP01 usbuart connection")
+![alt text](esp01_usbuart_connection.jpg "ESP01 usbuart connection")
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_usbuart.jpg "ESP01 usbuart")
+![alt text](esp01_usbuart.jpg "ESP01 usbuart")
 
 4. Plug USB-UART adapter while holding FLASH button. Upload examples/rx_esp01_sbus/ project using PlatformIO.
 
@@ -119,7 +119,7 @@ upload_port = 192.168.4.1
 3. Build and upload using PlatformIO IDE as usual.
 
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_sbus.jpg "ESP01 sbus")
+![alt text](esp01_sbus.jpg "ESP01 sbus")
 
 # Reference
 
@@ -132,13 +132,13 @@ Determine your board type by checking installed flash chip. F.e. T25S80 is 1Mb c
 
 # SBUS view with logic analizer
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/sbus_logic.jpg "sbus logic")
+![alt text](sbus_logic.jpg "sbus logic")
 
 # ESP01 schematix
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01_schematix.jpg "ESP01 schematix")
+![alt text](esp01_schematix.jpg "ESP01 schematix")
 
 # ESP01s schematix
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp01s_schematix.jpg "ESP01 schematix")
+![alt text](esp01s_schematix.jpg "ESP01 schematix")
 

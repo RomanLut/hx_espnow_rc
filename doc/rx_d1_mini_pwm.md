@@ -1,6 +1,6 @@
 # Servo/PWM/Discrete output receiver based on D1 Mini board
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1miniphoto.jpg "D1 Mini photo")
+![alt text](d1miniphoto.jpg "D1 Mini photo")
 
  Standalone receiver. To be used for manual flights.
  Number of Servo, PWM and discrete outputs can be configured.
@@ -30,7 +30,7 @@
 ESP8266 ADC voltage range is 0...1.0V. D1 Mini board contains voltage divider with 220k and 100k resistors to create voltage range 0...3.2V. 
 In order to sense 1S or higher battery, additional series resistor is required.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1minisensor1.jpg "D1 Mini sensor 1")
+![alt text](d1minisensor1.jpg "D1 Mini sensor 1")
 
 Recommended resistor values (Rs):
 
@@ -44,7 +44,7 @@ Recommended resistor values (Rs):
 
 Another option is to replace one of the resistors of voltage divider on board.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1minisensor2.jpg "D1 Mini sensor 2")
+![alt text](d1minisensor2.jpg "D1 Mini sensor 2")
 
 Replacing 100k(R2) Resistor:
 
@@ -62,7 +62,7 @@ PCB antena provides range < 200m. It can be replaced with dipole or whip antenna
 
 Remove PCB antena with dremel leaving only two solder pads for GND and signal. Solder Dipole antenna according to picture below. 
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_dipole.jpg "D1 Mini dipole antenna")
+![alt text](d1mini_dipole.jpg "D1 Mini dipole antenna")
 
 # Removing VBUS diode
 
@@ -76,7 +76,7 @@ Note that 1S battery voltage is lower then 5V USB, so even with battery conected
 
 With diode removed, it is safe to connect board installed on the plane to USB port. To flash, you have to connect battery to provide power to board.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_vbus_diode.jpg "D1 Mini VBUS diode")
+![alt text](d1mini_vbus_diode.jpg "D1 Mini VBUS diode")
 
 # Add additional capacitor on 3.3V rail
 
@@ -86,7 +86,7 @@ Motors generate a lot of noise. If board reboots or terminal looses connection, 
 
 Anternatively, repace 1uF capacitor on board with 20uF capacitor:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_cap_33v.jpg "D1 Mini CAP")
+![alt text](d1mini_cap_33v.jpg "D1 Mini CAP")
 
 # Beeping with brushed motors.
 
@@ -118,7 +118,7 @@ Three example configurations are provided below.
 
 4 Discrete outputs.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini1connections_brushless.jpg  "D1 Mini twin brushless")
+![alt text](d1mini1connections_brushless.jpg  "D1 Mini twin brushless")
 
 *for 2S and higher battery, 5V Beck is required to power servos and receiver.
  
@@ -131,7 +131,7 @@ Channel 4 outputs PWM for simple brushed ESC.
 
 4 Discrete outputs.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini1connections_brushed.jpg  "D1 Mini twin brushed")
+![alt text](d1mini1connections_brushed.jpg  "D1 Mini twin brushed")
 
 # Receiver configuration 3: Twin motor brushed plane or wing
 
@@ -142,13 +142,13 @@ Channels 3 and 4 output PWM for simple brushed ESCs.
 4 Discrete outputs.
 
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini1connections_twin_brushed.jpg  "D1 Mini twin brushed connections")
+![alt text](d1mini1connections_twin_brushed.jpg  "D1 Mini twin brushed connections")
 
 # Reference: D1 Mini pinout
 
 https://randomnerdtutorials.com/esp8266-pinout-reference-gpios/
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1_mini_pinout.png "D1 Mini pinout")
+![alt text](d1_mini_pinout.png "D1 Mini pinout")
 
 # Reference: D1 Mini schematics
 
@@ -156,10 +156,10 @@ ESP8266 operating voltage range is 3.0v - 3.3V. Maximum power consumption is ~30
 
 Module based on cp2104:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp8266-wemos-d1-mini-pro-schematics.png "D1 Mini schematics cp2104")
+![alt text](esp8266-wemos-d1-mini-pro-schematics.png "D1 Mini schematics cp2104")
 
 Module based on CH340C:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1_mini_ch340c.jpg "D1 Mini schematics ch340C")
+![alt text](d1_mini_ch340c.jpg "D1 Mini schematics ch340C")
 
 There are also modules based on CH340G. 

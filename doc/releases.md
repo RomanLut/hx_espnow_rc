@@ -8,7 +8,7 @@ All transmitters and receivers have the same version, `MAJOR.MINOR.PATCH`:
 - MINOR - new features.
 - PATCH - fixes only.
 
-Version is defined in [HX_ESPNOW_RC_Version.h](/lib/hx_espnow_rc/HX_ESPNOW_RC_Version.h) and nowhere else. The firmware shows it in the log, on the settings page of configuration mode, and in CRSF device info.
+Version is defined in [HX_ESPNOW_RC_Version.h](../lib/hx_espnow_rc/HX_ESPNOW_RC_Version.h) and nowhere else. The firmware shows it in the log, on the settings page of configuration mode, and in CRSF device info.
 
 | Shown | Meaning |
 |---|---|
@@ -27,7 +27,7 @@ Versions of PlatformIO platforms and libraries are exact in `platformio.ini`, so
 
 ## Automatic builds
 
-Each push builds all devices from [devices.json](/tools/devices.json). Download them in GitHub: Actions, the run, artifact `firmware`. Add a new project to `devices.json` to have it in builds, releases and on the flashing page.
+Each push builds all devices from [devices.json](../tools/devices.json). Download them in GitHub: Actions, the run, artifact `firmware`. Add a new project to `devices.json` to have it in builds, releases and on the flashing page.
 
 ### Receiver settings sector
 
@@ -43,7 +43,7 @@ Keep these sectors free of other data. The [installer](../tools/web/receiver.js)
 
 ## Site
 
-https://romanlut.github.io/hx_espnow_rc/ is the landing page, `install.html` flashes the devices. Pages are in [tools/web](/tools/web).
+https://romanlut.github.io/hx_espnow_rc/ is the landing page, `install.html` flashes the devices. Pages are in [tools/web](../tools/web).
 
 The site is updated by the Pages workflow when:
 
@@ -58,7 +58,7 @@ Required once, in settings of the repository:
 
 ## How to make a release
 
-1. Merge everything to `main`. Update [CHANGELOG.md](/CHANGELOG.md): what is new, what is fixed, what to do when updating, what was not tested.
+1. Merge everything to `main`. Update [CHANGELOG.md](../CHANGELOG.md): what is new, what is fixed, what to do when updating, what was not tested.
 2. Set `HXRC_VERSION` to `1.2.0-rc1`, commit, push. Create and push tag `v1.2.0-rc1`.
 3. GitHub builds the firmware and creates a draft of the release. Publish it, it is marked as a pre-release.
 4. Actions, Pages, Run workflow, tag `v1.2.0-rc1`: the page flashes the release candidate now, and says so.

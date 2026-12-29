@@ -1,6 +1,6 @@
 # Mavlink RC receiver based on ESP32-WROOM-32 naked module
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_wroom_32.jpg "ESP32-WROOM-32")
+![alt text](esp32_wroom_32.jpg "ESP32-WROOM-32")
 
 Receiver to be used with flight controller. Receives 15 channels and outputs RC_CHANNELS_OVERRIDE messages.
 Transmits mavlink telemetry stream from UAV. 
@@ -28,7 +28,7 @@ There are no RC_CHANNELS_OVERRIDE messages on failsafe.
 
 # Connection diagram
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_mavlink_connections.jpg "ESP32 mavlink connections")
+![alt text](esp32_mavlink_connections.jpg "ESP32 mavlink connections")
 
 # Parts list
 
@@ -43,19 +43,19 @@ There are no RC_CHANNELS_OVERRIDE messages on failsafe.
 
 1) Glue small PCB with 3.3 LDO to the back of ESP32. Connect according to connection diagram above.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_33ldocut.jpg "ESP32 LDO cut")
+![alt text](esp32_33ldocut.jpg "ESP32 LDO cut")
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_ldo.jpg "ESP32 LDO")
+![alt text](esp32_ldo.jpg "ESP32 LDO")
 
 2) Solder 10k resistors
 
 3) Remove PCB antenna using dremel, leaving two small pins only:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_dremel.jpg "ESP32 dremel")
+![alt text](esp32_dremel.jpg "ESP32 dremel")
 
 4) Solder dipole or whip antenna
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_dipole.jpg "ESP32 dipole")
+![alt text](esp32_dipole.jpg "ESP32 dipole")
 
 5) Glue antenna wire using some epoxy 
 
@@ -72,7 +72,7 @@ There are no RC_CHANNELS_OVERRIDE messages on failsafe.
 
 4) Connect to USB-UART adapter according the connection diagram below:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_usbuart.jpg "ESP32 usbuart")
+![alt text](esp32_usbuart.jpg "ESP32 usbuart")
 
 3) Plug USB-UART adapter while shorting two wires as shown above with a tweezers. Upload examples/rx_esp32_mavlink_rc/ project using PlatformIO.
 
@@ -103,11 +103,11 @@ If receiver is flashed in LR mode, access point will not be visible initially. R
 - Enable "Telemetry output" in configuration tab  
 - use *set mavlink_version = 2* in CLI to enable Mavlink v2 if necessary.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_sbus.jpg "ESP32 sbus")
+![alt text](esp32_sbus.jpg "ESP32 sbus")
 
 # Reference
 
 # ESP32-WROOM-32 pinout
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp32_wroom_32_pinout.png "ESP32-PINOUT-32 pinout")
+![alt text](esp32_wroom_32_pinout.png "ESP32-PINOUT-32 pinout")
 

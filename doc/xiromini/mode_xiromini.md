@@ -1,5 +1,5 @@
 # Xiro mini mode
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/xiromini/xiromini.jpg "xiromini")
+![alt text](xiromini.jpg "xiromini")
 
 
 **Xiro mini mode** allows to control **Xiro Xplorer Mini** quadcopter, and other drones based on **Zerotech SDK**, like **Zerotech Hesper**, **Zerotech Dobby**.
@@ -68,4 +68,4 @@ Sport telemetry includes: **RSSI** (in -db, lower is better), **battery percenta
 
 # Xiro Mini reverse engeneering details
 
-https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/xiromini/xiromini_internals.md
+[xiromini_internals.md](xiromini_internals.md)

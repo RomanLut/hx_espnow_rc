@@ -1,6 +1,6 @@
 # Mavlink receiver based on Wemos D1 Mini board
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1_mini_sbus.jpg "D1 Mini mavlink")
+![alt text](d1_mini_sbus.jpg "D1 Mini mavlink")
 
 Receiver to be used with flight controller. Receives 15 channels and outputs RC_CHANNELS_OVERRIDE messages.
 Transmits mavlink telemetry stream from UAV. 
@@ -23,7 +23,7 @@ There is no RC_CHANNELS_OVERRIDE messages on failsafe.
 
 # Connection diagram
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/rx_d1_mini_mavlink_connections.jpg "D1 Mini mavlink connections")
+![alt text](rx_d1_mini_mavlink_connections.jpg "D1 Mini mavlink connections")
 
 # Parts list
 
@@ -41,7 +41,7 @@ Otherwise all devices connected to the same 5V BEC will be powered from USB port
 
 With diode removed, it is safe to connect board installed on the plane to USB port. To flash, you have to connect battery to provide power to board.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_vbus_diode.jpg "D1 Mini VBUS diode")
+![alt text](d1mini_vbus_diode.jpg "D1 Mini VBUS diode")
 
 # Add additional capacitor on 3.3V rail
 
@@ -51,7 +51,7 @@ Motors generate a lot of noise. If board reboots or terminal looses connection, 
 
 Anternatively, repace 1uF capacitor on board with 20uF capacitor:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_cap_33v.jpg "D1 Mini cap")
+![alt text](d1mini_cap_33v.jpg "D1 Mini cap")
 
 # 1k resistor (R1)
                                                
@@ -66,7 +66,7 @@ If you plan to connect receiver to some GS using USB, uncomment define **USE_USB
 
 2. Remove PCB antenna using dremel, leaving two small pins only (optional) and solder dipole or whip antenna (optional).
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1mini_dipole.jpg "D1 Mini dipole antenna")
+![alt text](d1mini_dipole.jpg "D1 Mini dipole antenna")
 
 3) Flash firmware
 
@@ -111,11 +111,11 @@ ESP8266 operating voltage range is 3.0v - 3.3V. Maximum power consumption is ~30
 
 Module based on cp2104:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/esp8266-wemos-d1-mini-pro-schematics.png "D1 Mini schematics cp2104")
+![alt text](esp8266-wemos-d1-mini-pro-schematics.png "D1 Mini schematics cp2104")
 
 Module based on CH340C:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/d1_mini_ch340c.jpg "D1 Mini schematics ch340C")
+![alt text](d1_mini_ch340c.jpg "D1 Mini schematics ch340C")
 
 There are also modules based on CH340G. 
 

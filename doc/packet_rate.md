@@ -42,4 +42,4 @@ Communication parameters should be tuned taking packets airtime into account. HX
 
 Setting different Phy rates on master and slave is possible (as long as both are using the same setting for LR mode), but does not make much sense. If ethier side does not hear other end, telemetry will not be be sent.
 
-See packets timing: [/doc/rfpower/rfpower.md](/doc/rfpower/rfpower.md)
+See packets timing: [rfpower/rfpower.md](rfpower/rfpower.md)

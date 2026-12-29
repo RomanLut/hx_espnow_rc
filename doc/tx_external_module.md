@@ -4,11 +4,11 @@ This is external transmitter module for Jumper T-Lite.
 
 In general, can be built for any RC controller with SBUS or CRSF output.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/ExternalModule.jpg "Transmitter module")
+![alt text](ExternalModule.jpg "Transmitter module")
 
 # How to build
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/transmitter_connections.jpg "Transmitter module connections")
+![alt text](transmitter_connections.jpg "Transmitter module connections")
 
 
 # Parts list
@@ -27,78 +27,78 @@ In general, can be built for any RC controller with SBUS or CRSF output.
 # Building guide
 Print base and two insets:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build1.jpg "Build step")
+![alt text](build1.jpg "Build step")
 
 Glue insets inside base part:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build2.jpg "Build step")
+![alt text](build2.jpg "Build step")
 
 Assembly should fit External module bay with connector:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build3.jpg "Build step")
+![alt text](build3.jpg "Build step")
 
 Print main part and cover. Paint letters on cover:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build4.jpg "Build step")
+![alt text](build4.jpg "Build step")
 
 
 Glue main part to base:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build5.jpg "Build step")
+![alt text](build5.jpg "Build step")
 
 Prepare ESP32 module. If you are using module without U.FL connector, remove internal antena leaving only two pins for soldering antena extension wire.
 
 ESP module buttons will not be accessible inside shell. Some modules from Aliexpress are known to be defective. If your ESP32 module does not enter programming mode automatically during USB programming, add 1uF capacitor between EN and GND (look at bottom left corner):
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build6.jpg "Build step")
+![alt text](build6.jpg "Build step")
 
 
 Cut all pins at bottom:
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build7.jpg "Build step")
+![alt text](build7.jpg "Build step")
 
 Solder resistors and wires to ZL307 connector:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build8.jpg "Build step")
+![alt text](build8.jpg "Build step")
 
 We are going to glue connector to shell inplace. Apply capton type to transmitter to avoid gluing module to transmitter:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build9.jpg "Build step")
+![alt text](build9.jpg "Build step")
 
 Put shell and connector to External Module bay:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build10.jpg "Build step")
+![alt text](build10.jpg "Build step")
 
 
 Glue with epoxy:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build11.jpg "Build step")
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build12.jpg "Build step")
+![alt text](build11.jpg "Build step")
+![alt text](build12.jpg "Build step")
 
 Glue Yellow LED to cover. Solder 220Ohm resistor to +:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build13.jpg "Build step")
+![alt text](build13.jpg "Build step")
 
 
 Prepare bluetooth module. We need naked HC-06 module:
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build14.jpg "Build step")
+![alt text](build14.jpg "Build step")
 
 We need separate bluetooth module because internal ESP32 BLE/bluetooth support can not ensure reliable simultaneous Wifi and Bluetooth communication.
 
 Prepare DC-DC module. Set output voltage to 5V before soldering everything together.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build15.jpg "Build step")
+![alt text](build15.jpg "Build step")
 
 Solder everything together according to connections diagram. Use capton type to isolate parts. 
 
 Note that DC-DC output is connected through diode to LDO regulator input on ESP32 board, not to 5V pin, because 5V pin is directly connected to USB +5V rail. We need to pass voltage to LDO AFTER diode on ESP32 board. Otherwise DC-DC would output voltage to USB connector.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build16.jpg "Build step")
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build17.jpg "Build step")
+![alt text](build16.jpg "Build step")
+![alt text](build17.jpg "Build step")
 
 Double-check all connections. Use M2.5 bolts to fix cover on the main part:
                               
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build18.jpg "Build step")
+![alt text](build18.jpg "Build step")
 
 Flash module with Examples/tx_external_module/
 
@@ -117,8 +117,8 @@ Use CRSF at 400000. Channels and telemetry work at all four baudrates, but at 11
 If protocol or baudrate is changed in RC controller, module switches to it in 1-3 seconds.
 
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build19.jpg "Build step")
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/ExternalModule.jpg "Build step")
+![alt text](build19.jpg "Build step")
+![alt text](ExternalModule.jpg "Build step")
 
 ## Link statistics
 
@@ -143,5 +143,5 @@ For example:
 - 1800...1900 ( or +60%) - profile 9
 - 1900...2000 ( or +80%) - profile 10 (Configuration mode)
 
-See profiles https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_profiles.md
+See profiles [tx_profiles.md](tx_profiles.md)
 

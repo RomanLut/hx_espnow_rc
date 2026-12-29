@@ -39,9 +39,9 @@ Transmits 16 channels at 50 Hz, bidirectional telemetry(transparent stream) and 
 Can be used as cheap RC for LOS flights or up to 2km flights.
 Main goal is to use it in the DIY ESP8266/ESP32 based projects.
 
-Used in external RC Controler JR Bay module: [/doc/tx_external_module.md](/doc/tx_external_module.md)
+Used in external RC Controler JR Bay module: [doc/tx_external_module.md](doc/tx_external_module.md)
 
-Used in DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
+Used in DIY RC Controller: [doc/tx_diy_controller.md](doc/tx_diy_controller.md)
 
 Used in DIY ESP32 based quadcopter: https://github.com/RomanLut/Multiwii-ESP32-port
 
@@ -56,37 +56,37 @@ Used in INAV 3.0.2 plane: https://youtu.be/GYB-UckucRA
 You can build **transmitter module for RC Controller with External module bay**, **DIY RC controller**, and **SBUS/PPM/PWM/Mavlink receivers** using guides below.
 
 ## Transmiters
-- transmitter module for Jumpter T-Lite (JR Bay): [/doc/tx_external_module.md](/doc/tx_external_module.md)
-- DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
+- transmitter module for Jumpter T-Lite (JR Bay): [doc/tx_external_module.md](doc/tx_external_module.md)
+- DIY RC Controller: [doc/tx_diy_controller.md](doc/tx_diy_controller.md)
 - *module for Radiomaster TX16s JR bay [todo]*
 
-The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [/doc/mode_elrs.md](/doc/mode_elrs.md)
+The same hardware can also control ordinary 2.4GHz **ExpressLRS** receivers: [doc/mode_elrs.md](doc/mode_elrs.md)
 
-Lua script for Jumper T-Lite shows link quality, signal, noise and lost packets: [/doc/lua_telemetry.md](/doc/lua_telemetry.md)
+Lua script for Jumper T-Lite shows link quality, signal, noise and lost packets: [doc/lua_telemetry.md](doc/lua_telemetry.md)
 
-Settings of ExpressLRS mode can be changed on the RC controller with the official ExpressLRS Lua script: [/doc/lua_expresslrs.md](/doc/lua_expresslrs.md)
+Settings of ExpressLRS mode can be changed on the RC controller with the official ExpressLRS Lua script: [doc/lua_expresslrs.md](doc/lua_expresslrs.md)
 
 ## Receivers
 
 **SBUS wihh transparent bidirectional telemetry**
-- ESP-01 based SBUS receiver: [/doc/rx_esp01_sbus.md](/doc/rx_esp01_sbus.md)
-- Wemos D1 Mini based SBUS receiver: [/doc/rx_d1_mini_sbus.md](/doc/rx_d1_mini_sbus.md)
-- ESP32 based SBUS receiver: [/doc/rx_esp32_sbus.md](/doc/rx_esp32_sbus.md)
-- Wemos D1 Mini based receiver which outputs inverted SBUS to USB-serial: [/doc/rx_d1_mini_sbus_usb_serial.md](/doc/rx_d1_mini_sbus_usb_serial.md)
+- ESP-01 based SBUS receiver: [doc/rx_esp01_sbus.md](doc/rx_esp01_sbus.md)
+- Wemos D1 Mini based SBUS receiver: [doc/rx_d1_mini_sbus.md](doc/rx_d1_mini_sbus.md)
+- ESP32 based SBUS receiver: [doc/rx_esp32_sbus.md](doc/rx_esp32_sbus.md)
+- Wemos D1 Mini based receiver which outputs inverted SBUS to USB-serial: [doc/rx_d1_mini_sbus_usb_serial.md](doc/rx_d1_mini_sbus_usb_serial.md)
 - 
 **Mavlink RC with telemetry** 
-- ESP-01 based Mavlink receiver: [/doc/rx_esp01_mavlink_rc.md](/doc/rx_esp01_mavlink_rc.md)
-- Wemos D1 Mini based Mavlink RC receiver: [/doc/rx_d1_mini_mavlink_rc.md](/doc/rx_d1_mini_mavlink_rc.md)
-- ESP32 based Mavlink RC receiver: [/doc/rx_esp32_mavlink_rc.md](/doc/rx_esp32_mavlink_rc.md)
+- ESP-01 based Mavlink receiver: [doc/rx_esp01_mavlink_rc.md](doc/rx_esp01_mavlink_rc.md)
+- Wemos D1 Mini based Mavlink RC receiver: [doc/rx_d1_mini_mavlink_rc.md](doc/rx_d1_mini_mavlink_rc.md)
+- ESP32 based Mavlink RC receiver: [doc/rx_esp32_mavlink_rc.md](doc/rx_esp32_mavlink_rc.md)
 
 **PPM with transparrent bidirectional telemetry**
-- Wemos D1 Mini based PPM receiver: [/doc/rx_d1_mini_ppm.md](/doc/rx_d1_mini_ppm.md)
-- ESP32 based PPM receiver: [/doc/rx_esp32_pmm.md](/doc/rx_esp32_ppm.md)
+- Wemos D1 Mini based PPM receiver: [doc/rx_d1_mini_ppm.md](doc/rx_d1_mini_ppm.md)
+- ESP32 based PPM receiver: [doc/rx_esp32_ppm.md](doc/rx_esp32_ppm.md)
 
 **PWM**
-- Servo/PWM/Discrete output receiver based on Wemos D1 mini board: [/doc/rx_d1_mini_pwm.md](/doc/rx_d1_mini_pwm.md)
+- Servo/PWM/Discrete output receiver based on Wemos D1 mini board: [doc/rx_d1_mini_pwm.md](doc/rx_d1_mini_pwm.md)
 
-Development guide: [/doc/development.md](/doc/development.md)
+Development guide: [doc/development.md](doc/development.md)
 
 Recommended antenna: DIY Moxon antenna https://www.thingiverse.com/thing:5148464
 
@@ -175,7 +175,7 @@ Range is ~2.7Km
 ## DIY controller, Mavic mini antenna on transmitter with 2dbi dipole on receiver, Noise level -96dbm
 Range is ~2.5Km
 
-DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
+DIY RC Controller: [doc/tx_diy_controller.md](doc/tx_diy_controller.md)
 
 ![alt text](doc/dart47diy.jpg "diy ant")
 
@@ -185,7 +185,7 @@ DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
 ## DIY controller, Mavic mini antenna with Yagi attachment on transmitter with 2dbi dipole on receiver, Noise level -96dbm
 Range is ~3.1Km
 
-DIY RC Controller: [/doc/tx_diy_controller.md](/doc/tx_diy_controller.md)
+DIY RC Controller: [doc/tx_diy_controller.md](doc/tx_diy_controller.md)
 
 ![alt text](doc/dart47diy_yagi.jpg "diy ant yagi")
 
@@ -207,7 +207,7 @@ I am not sure if this is caused by poor clone quality, my ability to point in th
 
 Packet rate is 50 packets/second in LR and normal modes.
 
-See:  [/doc/packet_rate.md](/doc/packet_rate.md)
+See:  [doc/packet_rate.md](doc/packet_rate.md)
 
 # Telemetry
 Telemetry stream is transparent and CRC protected. Data is ensured to be delivered without distortion, unless failsave or overflow condition araise. Stream can be used to transfer Mavlink, MCP, Sport, LTM etc. telemetry. 
@@ -220,13 +220,13 @@ Additionally library transmits A1 and A2 (32-bit) values for simple telemetry.
 # Building and Flashing
 **From the browser:** open https://romanlut.github.io/hx_espnow_rc/install.html in Chrome or Edge on a computer, connect the board to USB, select the device and press the button. Update of a transmitter keeps its profiles.
 
-Files for other tools and older versions are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases). See [what is new](/CHANGELOG.md).
+Files for other tools and older versions are in [releases](https://github.com/RomanLut/hx_espnow_rc/releases). See [what is new](CHANGELOG.md).
 
 For a new receiver, select **Set channel and key** in the [browser installer](https://romanlut.github.io/hx_espnow_rc/install.html). Choose a Wi-Fi channel and generate a nonzero key. Enter the same values in the transmitter’s [ESP-NOW profile](doc/mode_hx_espnow_rc.md#receiver-settings). On updates, select **Keep settings** and leave **Erase device** off. A blank receiver uses channel 3 and the shared key 0.
 
 **From sources:** use PlatformIO https://platformio.org/ to build and flash projects from the *examples* folder.
 
-See development guide: [/doc/development.md](/doc/development.md)
+See development guide: [doc/development.md](doc/development.md)
 
 # Quick start
 
@@ -235,7 +235,7 @@ See development guide: [/doc/development.md](/doc/development.md)
 - flash second with test_esp32_devkit_tx project
 - see statistic in terminal
 
-Continue with development guide: [/doc/development.md](/doc/development.md)
+Continue with development guide: [doc/development.md](doc/development.md)
 
 
 # Other projects

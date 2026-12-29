@@ -17,10 +17,10 @@ Example **profileX.json**:
 ```
 
 Profile to be used with receivers:
-- Servo/PWM output receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_pwm.md
-- ESP-01 based SBUS receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp01_sbus.md
-- D1 Mini based SBUS receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_sbus.md
-- ESP32 based SBUS receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp32_sbus.md
+- Servo/PWM output receiver: [rx_d1_mini_pwm.md](rx_d1_mini_pwm.md)
+- ESP-01 based SBUS receiver: [rx_esp01_sbus.md](rx_esp01_sbus.md)
+- D1 Mini based SBUS receiver: [rx_d1_mini_sbus.md](rx_d1_mini_sbus.md)
+- ESP32 based SBUS receiver: [rx_esp32_sbus.md](rx_esp32_sbus.md)
 - and all other rx_*** 
 
 ## Receiver settings
@@ -152,7 +152,7 @@ Noise floor and debug values are not available with CRSF.
 # hx_espnow_rc in LR mode
 
 Profile to be used with:
-- ESP32 based SBUS receiver: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/esp32_sbus.md
+- ESP32 based SBUS receiver: [rx_esp32_sbus.md](rx_esp32_sbus.md)
 - and other esp32-based rx_***
 
 Note that receiver should be flashed with LR mode enabled `#define USE_LR_MODE true`

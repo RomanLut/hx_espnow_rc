@@ -1,19 +1,19 @@
 # KY FPV mode
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/kyfpv/ky_fpv_icon.png "KY FPV icon")
+![alt text](ky_fpv_icon.png "KY FPV icon")
 
 This mode is used to control drones which are controlled by KY FPV application, like E58 clone.
 
 KY FPV protocol is different from Eachine E58 protocol described here: https://github.com/martin-ger/ESP_E58-Drone
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/kyfpv/e58.jpg "E58 drone")
+![alt text](e58.jpg "E58 drone")
 
 
 # Protocol details
 
 Drone can be controlled by it's RC controller or by Android application.
 
-![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/kyfpv/ky_fpv_screen.jpg "KY FPV app")
+![alt text](ky_fpv_screen.jpg "KY FPV app")
 
 Camera board is separated from Flight controller.
 

@@ -14,32 +14,32 @@
 
  Receiver projects:
 
- rx_d1_mini_pwm - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_pwm.md - Servo/PWM/Discrete output receiver with telemetry
+ rx_d1_mini_pwm - [rx_d1_mini_pwm.md](rx_d1_mini_pwm.md) - Servo/PWM/Discrete output receiver with telemetry
 
- rx_d1_mini_ppm - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_ppm.md - D1 Mini based PPM receiver. 
+ rx_d1_mini_ppm - [rx_d1_mini_ppm.md](rx_d1_mini_ppm.md) - D1 Mini based PPM receiver. 
 
- rx_esp32_ppm - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp32_ppm.md - ESP32 based PPM receiver
+ rx_esp32_ppm - [rx_esp32_ppm.md](rx_esp32_ppm.md) - ESP32 based PPM receiver
 
- rx_esp01_sbus - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp01_sbus.md - ESP-01 based SBUS receiver
+ rx_esp01_sbus - [rx_esp01_sbus.md](rx_esp01_sbus.md) - ESP-01 based SBUS receiver
 
- rx_esp32_sbus - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp32_sbus.md - ESP32 based SBUS receiver
+ rx_esp32_sbus - [rx_esp32_sbus.md](rx_esp32_sbus.md) - ESP32 based SBUS receiver
  
- rx_d1_mini_sbus - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_sbus.md - D1 Mini based SBUS receiver. 
+ rx_d1_mini_sbus - [rx_d1_mini_sbus.md](rx_d1_mini_sbus.md) - D1 Mini based SBUS receiver. 
 
- rx_d1_mini_mavlink_rc - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_d1_mini_mavlink_rc.md - Wemos D1 Mini based Mavlink RC receiver
+ rx_d1_mini_mavlink_rc - [rx_d1_mini_mavlink_rc.md](rx_d1_mini_mavlink_rc.md) - Wemos D1 Mini based Mavlink RC receiver
 
- rx_esp32_mavlink_rc - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/rx_esp32_mavlink_rc.md - ESP32 based Mavlink RC receiver
+ rx_esp32_mavlink_rc - [rx_esp32_mavlink_rc.md](rx_esp32_mavlink_rc.md) - ESP32 based Mavlink RC receiver
 
  Transmitter projects:
 
- tx_external_module - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_external_module.md - external module for Jumper T-Lite or compatible RC controller
+ tx_external_module - [tx_external_module.md](tx_external_module.md) - external module for Jumper T-Lite or compatible RC controller
 
- tx_diy_controller - https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/tx_diy_controller.md - base project for DIY RC controller
+ tx_diy_controller - [tx_diy_controller.md](tx_diy_controller.md) - base project for DIY RC controller
 
 
- Versions and releases: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/releases.md
+ Versions and releases: [releases.md](releases.md)
 
- See classes reference: https://github.com/RomanLut/hx_espnow_rc/blob/main/doc/classes.md
+ See classes reference: [classes.md](classes.md)
  
 
 # ESP-NOW technical details
