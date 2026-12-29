@@ -20,7 +20,24 @@
 #define SVI_DEBUG_1             15
 #define SVI_DEBUG_2             16
 #define SVI_DEBUG_3             17  
-#define SVI_COUNT               18
+//flight controller, the same encoding as in INAV
+#define SVI_MODE                18
+#define SVI_GPS_STATE           19
+#define SVI_CURRENT             20
+#define SVI_FUEL                21
+#define SVI_CELL_VOLTAGE        22
+#define SVI_LATITUDE            23
+#define SVI_LONGITUDE           24
+#define SVI_GPS_ALTITUDE        25
+#define SVI_GPS_SPEED           26
+#define SVI_GPS_COURSE          27
+#define SVI_HEADING             28
+#define SVI_HOME_DISTANCE       29
+#define SVI_PITCH               30
+#define SVI_ROLL                31
+#define SVI_VARIO               32
+#define SVI_AIRSPEED            33
+#define SVI_COUNT               34
 
 //=====================================================================
 //=====================================================================
@@ -37,7 +54,7 @@ private:
     unsigned long lastSend;
     uint8_t lastSensor;
 
-    uint32_t setValues;
+    uint64_t setValues;
     uint32_t values[SVI_COUNT];
 
     unsigned short crc;
@@ -57,20 +74,22 @@ public:
     void init( HardwareSerial* serial, int tx_pin );
     //Release serial and pin. Values are still stored and can be read with takeSportValue().
     void end();
+    //RC transmitter is connected with Smartport
+    bool isStarted() const { return this->serial != NULL; }
     void loop();
 
     void setSportValue(uint8_t id, uint32_t value)
     {
         this->values[id] = value;
-        this->setValues |= 1<<id;
+        this->setValues |= 1ULL<<id;
     }
 
     //Get value for output in other telemetry protocol.
     //Returns false if value has not been set since the last call.
     bool takeSportValue(uint8_t id, uint32_t* value)
     {
-        if ( !( this->setValues & (1<<id) ) ) return false;
-        this->setValues &= ~(1<<id);
+        if ( !( this->setValues & (1ULL<<id) ) ) return false;
+        this->setValues &= ~(1ULL<<id);
         *value = this->values[id];
         return true;
     }

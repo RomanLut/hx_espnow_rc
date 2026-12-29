@@ -20,10 +20,13 @@
 #define CRSF_ADDRESS_MODULE             0xEE
 
 #define CRSF_FRAMETYPE_GPS              0x02
+#define CRSF_FRAMETYPE_VARIO            0x07
 #define CRSF_FRAMETYPE_BATTERY          0x08
 #define CRSF_FRAMETYPE_BARO_ALTITUDE    0x09
+#define CRSF_FRAMETYPE_AIRSPEED         0x0A
 #define CRSF_FRAMETYPE_LINK_STATISTICS  0x14
 #define CRSF_FRAMETYPE_CHANNELS         0x16
+#define CRSF_FRAMETYPE_ATTITUDE         0x1E
 #define CRSF_FRAMETYPE_FLIGHT_MODE      0x21
 #define CRSF_FRAMETYPE_DEVICE_PING      0x28
 #define CRSF_FRAMETYPE_DEVICE_INFO      0x29
@@ -106,8 +109,29 @@ typedef struct
 
 uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& stats );
 
-//units: 0.1V, 0.1A
-uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current );
+//units: 0.1V, 0.1A, used mAh, remaining %
+uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current, uint32_t capacity = 0, uint8_t remaining = 0 );
+
+typedef struct
+{
+    int32_t latitude;       //1e-7 degree
+    int32_t longitude;
+    uint16_t speed;         //0.1 km/h
+    uint16_t heading;       //0.01 degree
+    int32_t altitude;       //m
+    uint8_t satellites;
+} HXCRSFGPS;
+
+uint8_t HXCRSFBuildGPS( uint8_t* buffer, const HXCRSFGPS& gps );
+
+//cm/s
+uint8_t HXCRSFBuildVario( uint8_t* buffer, int16_t speed );
+
+//0.1 km/h
+uint8_t HXCRSFBuildAirspeed( uint8_t* buffer, uint16_t speed );
+
+//1/10000 rad
+uint8_t HXCRSFBuildAttitude( uint8_t* buffer, int16_t pitch, int16_t roll, uint16_t yaw );
 
 uint8_t HXCRSFBuildAltitude( uint8_t* buffer, int32_t altitudeCm );
 

@@ -200,13 +200,61 @@ uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& 
 
 //=====================================================================
 //=====================================================================
-uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current )
+uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current, uint32_t capacity, uint8_t remaining )
 {
     uint8_t* p = put16( buffer + 3, voltage );
     p = put16( p, current );
-    *p++ = 0; *p++ = 0; *p++ = 0;        //used capacity, mAh
-    *p++ = 0;                            //remaining, %
+    if ( capacity > 0xFFFFFF ) capacity = 0xFFFFFF;
+    *p++ = capacity >> 16;
+    p = put16( p, capacity & 0xFFFF );
+    *p++ = remaining;
     return finishFrame( buffer, CRSF_FRAMETYPE_BATTERY, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
+uint8_t HXCRSFBuildGPS( uint8_t* buffer, const HXCRSFGPS& gps )
+{
+    int32_t altitude = gps.altitude + 1000;
+    if ( altitude < 0 ) altitude = 0;
+    if ( altitude > 0xFFFF ) altitude = 0xFFFF;
+
+    uint8_t* p = buffer + 3;
+    p = put16( p, (uint32_t)gps.latitude >> 16 );
+    p = put16( p, (uint32_t)gps.latitude & 0xFFFF );
+    p = put16( p, (uint32_t)gps.longitude >> 16 );
+    p = put16( p, (uint32_t)gps.longitude & 0xFFFF );
+    p = put16( p, gps.speed );
+    p = put16( p, gps.heading );
+    p = put16( p, altitude );
+    *p++ = gps.satellites;
+    return finishFrame( buffer, CRSF_FRAMETYPE_GPS, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
+uint8_t HXCRSFBuildVario( uint8_t* buffer, int16_t speed )
+{
+    uint8_t* p = put16( buffer + 3, (uint16_t)speed );
+    return finishFrame( buffer, CRSF_FRAMETYPE_VARIO, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
+uint8_t HXCRSFBuildAirspeed( uint8_t* buffer, uint16_t speed )
+{
+    uint8_t* p = put16( buffer + 3, speed );
+    return finishFrame( buffer, CRSF_FRAMETYPE_AIRSPEED, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
+uint8_t HXCRSFBuildAttitude( uint8_t* buffer, int16_t pitch, int16_t roll, uint16_t yaw )
+{
+    uint8_t* p = put16( buffer + 3, (uint16_t)pitch );
+    p = put16( p, (uint16_t)roll );
+    p = put16( p, yaw );
+    return finishFrame( buffer, CRSF_FRAMETYPE_ATTITUDE, p - buffer - 3 );
 }
 
 //=====================================================================

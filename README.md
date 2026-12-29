@@ -17,7 +17,7 @@ Open source RC link based on ESP-NOW for ESP32 and ESP8266 https://romanlut.gith
 - [x] external module for Jumper T-Lite: multiple profiles in xml file
 - [ ] external module for Jumper T-Lite: web page for profiles editing
 - [x] external module for Jumper T-Lite: bluetooth gamepad mode
-- [ ] external module for Jumper T-Lite: telemetry translation: Mavlink stream -> SPORT
+- [x] external module for Jumper T-Lite: telemetry translation: Mavlink stream -> SPORT, CRSF
 - [ ] external module for Jumper T-Lite: telemetry translation: CRSF stream -> SPORT
 - [ ] SBUS receiver: SPORT telemetry quering
 - [x] PPM output

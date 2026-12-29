@@ -8,6 +8,8 @@
 #include "HX_ESPNOW_RC_Master.h"
 #include "HX_ESPNOW_RC_SerialBuffer.h"
 
+#include "hx_mavlink_telemetry.h"
+
 #include "modeBase.h"
 
 //=====================================================================
@@ -21,9 +23,16 @@ private:
     HXRCMaster hxrcMaster;
     HXRCSerialBuffer<1024> hxrcTelemetrySerial;
 
+    //for RC transmitter: Smartport or CRSF
+    HXMavlinkTelemetry mavlinkTelemetry;
+    bool mavlink2sport;
+    bool mavlink2crsf;
+
     void setChannels(const HXChannels* channels);
     void fillOutgoingTelemetry(HC06Interface* externalBTSerial);
     void processIncomingTelemetry(HC06Interface* externalBTSerial);
+    void parseTelemetry(const uint8_t* data, int size);
+    void sendMavlinkTelemetry(Smartport* sport);
 
 public:
     static ModeEspNowRC instance;

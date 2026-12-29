@@ -10,6 +10,7 @@ New:
 
 - **ELRS mode** (experimental): the external module and DIY controller control ExpressLRS 4.x receivers, 2.4 GHz, with telemetry. See [ELRS mode](doc/mode_elrs.md).
 - **CRSF** from RC controller to the external module. SBUS or CRSF, baudrate and polarity are detected automatically.
+- **MAVLink telemetry on the RC controller**: the external module translates MAVLink of INAV, ArduPilot or Betaflight to S.Port or CRSF sensors, so INAV Lua script works. On by default. See [MAVLink on the RC controller](doc/mode_hx_espnow_rc.md#mavlink-on-the-rc-controller).
 - **Settings page** for a phone in configuration mode: profiles are edited in forms or as text.
 - **BLE MAVLink mode**: ground station on a phone is connected over Bluetooth, with a key. See [BLE MAVLink mode](doc/mode_ble_mavlink.md).
 - **ESP32-S3 receiver** with MAVLink over USB.

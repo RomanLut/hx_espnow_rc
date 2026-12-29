@@ -39,6 +39,7 @@ private:
     unsigned long lastTelemetryTime;
     uint8_t telemetryCycle;
     unsigned long lastFlightModeTime;       //from flight controller
+    unsigned long lastBatteryTime;          //from flight controller
 
     void setProtocol( Protocol protocol );
     void readChannels();

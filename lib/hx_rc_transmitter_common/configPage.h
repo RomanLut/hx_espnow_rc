@@ -118,6 +118,9 @@ ESPNOW:{t:'ESP-NOW',s:'Controls hx_espnow_rc receivers',i:p=>'Channel '+(p.espno
  {g:'Speed',f:[
   {k:'packet_rate',l:'Packet rate',t:'sel',str:1,d:'',o:[['','Default, 50 per second'],['100','100 per second'],['150','150 per second'],['200','200 per second'],['250','250 per second'],['MAX','Maximum']]},
   {k:'phy_rate',l:'Radio data rate',t:'sel',str:1,d:'',o:[['','Default'],['250K','250 kbit/s, long range'],['500K','500 kbit/s, long range'],['1M','1 Mbit/s'],['2M','2 Mbit/s'],['5M','5 Mbit/s'],['11M','11 Mbit/s']],h:'Lower rate gives longer range.'}]},
+ {g:'MAVLink telemetry on the RC controller',f:[
+  {k:'mavlink2sport',l:'Convert to S.Port',t:'bool',d:true,h:'JR module with SBUS. For INAV Lua script.'},
+  {k:'mavlink2crsf',l:'Convert to CRSF',t:'bool',d:true,h:'JR module with CRSF. For INAV Lua script.'}]},
  {g:'Wi-Fi network of the transmitter',f:AP('','')},USB]},
 BLEMAVLINK:{t:'Bluetooth MAVLink',s:'Direct link to hx-esp32-cam-fpv ground station',i:p=>(p.ble_name||'HXRC')+', key '+(p.ble_key||0),g:[
  {g:'Link',f:[{k:'ble_name',l:'Bluetooth name',d:'HXRC'},{k:'ble_key',l:'Key',t:'num',d:0,min:0,max:99,h:'0 to 99, the same as in the ground station.'},{k:'packet_rate',l:'Packets per second',t:'num',d:50,min:1,max:100}]},USB]},

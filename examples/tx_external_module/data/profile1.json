@@ -3,6 +3,8 @@
     "espnow_channel" : 3,
     "espnow_key" : 0,
     "espnow_long_range_mode" : false,
+    "mavlink2sport" : true,
+    "mavlink2crsf" : true,
     "ap_name" : "hxrct",
     "ap_password" : ""
 }

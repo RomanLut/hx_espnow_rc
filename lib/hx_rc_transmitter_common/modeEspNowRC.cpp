@@ -8,6 +8,8 @@
 
 #include "HX_ESPNOW_RC_Slave.h"
 
+#include "hx_crsf_protocol.h"
+
 ModeEspNowRC ModeEspNowRC::instance;
 const char* ModeEspNowRC::name = "ESPNOW";
 
@@ -27,6 +29,11 @@ void ModeEspNowRC::start( JsonDocument* json, HC06Interface* externalBTSerial )
     JsonDocument* profile = TXProfileManager::instance.getCurrentProfile();
 
     this->LRMode = (*profile)["espnow_long_range_mode"] | false;
+
+    //Used in external module only. DIY controller has neither Smartport nor CRSF.
+    this->mavlink2sport = (*profile)["mavlink2sport"] | true;
+    this->mavlink2crsf = (*profile)["mavlink2crsf"] | true;
+    this->mavlinkTelemetry.reset();
 
     HXRCConfig config(
             (*profile)["espnow_channel"] | 3,
@@ -160,6 +167,7 @@ void ModeEspNowRC::processIncomingTelemetry(HC06Interface* externalBTSerial)
       }
 */
       this->usbTelemetryOutputSerial->write( buffer, count );
+      this->parseTelemetry( buffer, count );
 
       avOut = this->usbTelemetryOutputSerial->availableForWrite();
     }
@@ -170,6 +178,7 @@ void ModeEspNowRC::processIncomingTelemetry(HC06Interface* externalBTSerial)
     {
       uint8_t c = hxrcTelemetrySerial.read();
       externalBTSerial->write( c );
+      this->parseTelemetry( &c, 1 );
     }
   }
 
@@ -182,6 +191,78 @@ void ModeEspNowRC::processIncomingTelemetry(HC06Interface* externalBTSerial)
     if ( m[ci]==0) ci=0;
   }
 */
+}
+
+//=====================================================================
+//=====================================================================
+void ModeEspNowRC::parseTelemetry( const uint8_t* data, int size )
+{
+  if ( !this->mavlink2sport && !this->mavlink2crsf ) return;
+
+  unsigned long t = millis();
+  while ( size-- > 0 ) this->mavlinkTelemetry.push( *data++, t );
+}
+
+//=====================================================================
+//=====================================================================
+//Translate MAVLink of flight controller to telemetry of RC transmitter
+void ModeEspNowRC::sendMavlinkTelemetry( Smartport* sport )
+{
+  const uint8_t updated = this->mavlinkTelemetry.takeUpdated();
+  if ( updated == 0 ) return;
+
+  if ( sport != NULL && sport->isStarted() )
+  {
+    if ( !this->mavlink2sport ) return;
+
+    const HXMavlinkTelemetry& m = this->mavlinkTelemetry;
+
+    if ( updated & MAVTELEM_STATUS ) sport->setSportValue( SVI_MODE, m.getSportMode() );
+
+    if ( updated & MAVTELEM_BATTERY )
+    {
+      if ( m.hasVoltage() ) sport->setVFAS( m.getSportVoltage() );
+      if ( m.hasCellVoltage() ) sport->setSportValue( SVI_CELL_VOLTAGE, m.getSportCellVoltage() );
+      if ( m.hasCurrent() ) sport->setSportValue( SVI_CURRENT, m.getSportCurrent() );
+      if ( m.hasRemaining() ) sport->setSportValue( SVI_FUEL, m.getSportFuel() );
+    }
+
+    if ( updated & MAVTELEM_GPS )
+    {
+      sport->setSportValue( SVI_GPS_STATE, m.getSportGPSState() );
+      sport->setSportValue( SVI_HOME_DISTANCE, m.getSportHomeDistance() );
+      sport->setSportValue( SVI_GPS_SPEED, m.getSportGPSSpeed() );
+      if ( m.hasPosition() )
+      {
+        sport->setSportValue( SVI_LATITUDE, m.getSportLatitude() );
+        sport->setSportValue( SVI_LONGITUDE, m.getSportLongitude() );
+        sport->setSportValue( SVI_GPS_ALTITUDE, (uint32_t)m.getSportGPSAltitude() );
+        sport->setSportValue( SVI_GPS_COURSE, m.getSportCourse() );
+      }
+    }
+
+    if ( updated & MAVTELEM_ATTITUDE )
+    {
+      sport->setSportValue( SVI_PITCH, (uint32_t)m.getSportPitch() );
+      sport->setSportValue( SVI_ROLL, (uint32_t)m.getSportRoll() );
+      sport->setSportValue( SVI_HEADING, m.getSportHeading() );
+    }
+
+    if ( updated & MAVTELEM_ALTITUDE ) sport->setAltitude( (uint32_t)m.getSportAltitude() );
+    if ( updated & MAVTELEM_VARIO ) sport->setSportValue( SVI_VARIO, (uint32_t)m.getSportVario() );
+    if ( updated & MAVTELEM_AIRSPEED ) sport->setSportValue( SVI_AIRSPEED, m.getSportAirspeed() );
+  }
+  else if ( this->mavlink2crsf && ModeBase::CRSFTelemetryHandler )
+  {
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+    for ( int i = 0; i < MAVTELEM_GROUPS_COUNT; i++ )
+    {
+      if ( !( updated & ( 1 << i ) ) ) continue;
+      const uint8_t size = this->mavlinkTelemetry.buildCRSF( 1 << i, frame );
+      //the handler ignores the frame if RC transmitter does not use CRSF
+      if ( size > 0 ) ModeBase::CRSFTelemetryHandler( frame, size );
+    }
+  }
 }
 
 //=====================================================================
@@ -236,6 +317,7 @@ void ModeEspNowRC::loop(
 
 
   processIncomingTelemetry(externalBTSerial);  //2ms 
+  sendMavlinkTelemetry(sport);
 
 
   fillOutgoingTelemetry( externalBTSerial);

@@ -7,7 +7,9 @@
 #define LOOP_PAUSE_MS           100     //loop() was not called in time, signal is not lost
 #define TELEMETRY_PERIOD_MS     100     //link statistics
 
+//values of this module are shown again, if flight controller does not send them
 #define FLIGHT_MODE_TIMEOUT_MS  5000
+#define BATTERY_TIMEOUT_MS      5000
 
 //quality of CRSF connection in the log, once per 2 seconds
 //#define CRSF_LOG_STATISTICS
@@ -24,6 +26,7 @@ RadioInput::RadioInput()
     this->lastTelemetryTime = 0;
     this->telemetryCycle = 0;
     this->lastFlightModeTime = millis() - FLIGHT_MODE_TIMEOUT_MS;
+    this->lastBatteryTime = millis() - BATTERY_TIMEOUT_MS;
 }
 
 //=====================================================================
@@ -200,7 +203,8 @@ void RadioInput::sendCRSFTelemetry()
         bool haveA1 = this->sport.takeSportValue( SVI_A1, &a1 );
         bool haveA2 = this->sport.takeSportValue( SVI_A2, &a2 );
         bool haveVFAS = this->sport.takeSportValue( SVI_VFAS, &value );
-        if ( haveA1 || haveA2 || haveVFAS )
+        //battery of flight controller is shown instead of A1 and A2
+        if ( ( haveA1 || haveA2 || haveVFAS ) && ( millis() - this->lastBatteryTime >= BATTERY_TIMEOUT_MS ) )
         {
             uint16_t voltage = haveVFAS ? value / 10 : haveA1 ? a1 : 0;
             this->crsfPort.setTelemetry( frame, HXCRSFBuildBattery( frame, voltage, haveA2 ? a2 : 0 ) );
@@ -230,6 +234,7 @@ bool RadioInput::sendCRSFFrame( const uint8_t* frame, uint8_t size )
     if ( this->protocol != PROTOCOL_CRSF ) return false;
 
     if ( frame[2] == CRSF_FRAMETYPE_FLIGHT_MODE ) this->lastFlightModeTime = millis();
+    if ( frame[2] == CRSF_FRAMETYPE_BATTERY ) this->lastBatteryTime = millis();
     this->crsfPort.setTelemetry( frame, size );
     return true;
 }

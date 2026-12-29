@@ -211,7 +211,7 @@ bool Smartport::findNextValue()
         this->lastSensor++;
         if ( this->lastSensor == SVI_COUNT ) this->lastSensor = 0;
 
-        uint32_t sensorMask = (1<<this->lastSensor);
+        uint64_t sensorMask = (1ULL<<this->lastSensor);
         if ( this->setValues & sensorMask ) 
         {
             this->setValues &= ~sensorMask;
@@ -311,6 +311,70 @@ void Smartport::loop()
 
         case SVI_ALTITUDE:
 	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_11, FRSKY_SPORT_ALT_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_MODE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_T1_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_GPS_STATE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_T2_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_CURRENT:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_CURR_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_FUEL:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_FUEL_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_CELL_VOLTAGE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_A4, this->values[this->lastSensor]);
+            break;
+
+        case SVI_LATITUDE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_GPS_LONG_LATI_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_LONGITUDE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_GPS_LONG_LATI_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_GPS_ALTITUDE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_GPS_ALT_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_GPS_SPEED:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_GPS_SPEED_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_GPS_COURSE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_FPV, this->values[this->lastSensor]);
+            break;
+
+        case SVI_HEADING:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_GPS_COURS_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_HOME_DISTANCE:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_HOME_DIST, this->values[this->lastSensor]);
+            break;
+
+        case SVI_PITCH:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_PITCH, this->values[this->lastSensor]);
+            break;
+
+        case SVI_ROLL:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_ROLL, this->values[this->lastSensor]);
+            break;
+
+        case SVI_VARIO:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_VARIO_ID, this->values[this->lastSensor]);
+            break;
+
+        case SVI_AIRSPEED:
+	        this->sendDeviceValue(FRSKY_SPORT_DEVICE_27, FRSKY_SPORT_ASPD, this->values[this->lastSensor]);
             break;
 
         }
