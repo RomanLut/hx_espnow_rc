@@ -16,6 +16,7 @@
 #define CRSF_ADDRESS_BROADCAST          0x00
 #define CRSF_ADDRESS_FLIGHT_CONTROLLER  0xC8    //also used as sync byte
 #define CRSF_ADDRESS_RADIO              0xEA
+#define CRSF_ADDRESS_LUA                0xEF    //legacy ExpressLRS script
 #define CRSF_ADDRESS_MODULE             0xEE
 
 #define CRSF_FRAMETYPE_GPS              0x02
@@ -26,6 +27,16 @@
 #define CRSF_FRAMETYPE_FLIGHT_MODE      0x21
 #define CRSF_FRAMETYPE_DEVICE_PING      0x28
 #define CRSF_FRAMETYPE_DEVICE_INFO      0x29
+#define CRSF_FRAMETYPE_PARAMETER_ENTRY  0x2B
+#define CRSF_FRAMETYPE_PARAMETER_READ   0x2C
+#define CRSF_FRAMETYPE_PARAMETER_WRITE  0x2D
+#define CRSF_FRAMETYPE_ELRS_STATUS      0x2E
+
+struct HXCRSFRequest
+{
+    uint8_t origin, id, value; //chunk number for reads, one byte for writes
+    bool write;
+};
 
 //channel values: 173 = -100%, 992 = 0%, 1811 = 100%. Same as SBUS.
 #define CRSF_CHANNEL_MIN                173
@@ -70,6 +81,7 @@ public:
 
     //RC transmitter asks for connected devices ?
     bool isPing() const;
+    bool getRequest( HXCRSFRequest& request ) const;
 };
 
 //=====================================================================
@@ -112,4 +124,7 @@ bool HXCRSFIsFrameValid( const uint8_t* frame, uint8_t size );
 
 //Answer to ping. Without it EdgeTX 2.11+ sends pings instead of channels.
 //EdgeTX shows up to 15 characters
-uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version );
+uint8_t HXCRSFBuildDeviceInfo( uint8_t* buffer, const char* name, uint32_t version, uint8_t parameters = 0, bool elrs = false );
+
+//Extended payload begins with destination and origin. Up to 58 bytes follow.
+uint8_t HXCRSFBuildResponse( uint8_t* buffer, uint8_t type, uint8_t destination, const uint8_t* data, size_t size );

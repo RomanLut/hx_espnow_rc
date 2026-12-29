@@ -55,6 +55,7 @@ private:
 
     const ELRSTxRate* nextRate;
     volatile uint8_t announceCount;
+    bool announcement;          //the last built packet announces new rate
 
     void finishPacket(uint8_t* packet, bool sync) const;
 
@@ -69,8 +70,10 @@ public:
 
     //Receiver stays on the rate of its first connection until power off, unless the transmitter announces another one.
     //Call announceRate(), send packets until isAnnounced() returns true, then call changeRate().
+    //packetSent() has to be called for each packet which was really sent.
     void announceRate(const ELRSTxRate* rate);
     bool isAnnounced() const { return this->announceCount == 0; }
+    void packetSent();
     void changeRate(uint8_t telemetryRatio);
 
     const ELRSTxRate* getRate() const { return this->rate; }

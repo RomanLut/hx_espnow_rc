@@ -22,6 +22,18 @@ TXProfileManager::TXProfileManager() : json(JSON_BUFFER_SIZE)
 //=====================================================================
 void TXProfileManager::loadConfig(int profileIndex)
 {
+    if ( this->json.capacity() < JSON_BUFFER_SIZE ) this->json = DynamicJsonDocument( JSON_BUFFER_SIZE );
+    this->readConfig( profileIndex );
+
+    //Large buffer is required for parsing only. ELRS mode needs this memory for the radio.
+    DynamicJsonDocument compact( this->json.memoryUsage() + JSON_SPARE_SIZE );
+    if ( compact.set( this->json ) && !compact.overflowed() ) this->json = std::move( compact );
+}
+
+//=====================================================================
+//=====================================================================
+void TXProfileManager::readConfig(int profileIndex)
+{
     char fname[32];
     sprintf( fname, "/profile%d.json", profileIndex+1 );
     HXRCLOG.println(fname);

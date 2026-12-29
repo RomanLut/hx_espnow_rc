@@ -289,24 +289,47 @@ bool ELRSTxRadio::begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, 
 
 //=====================================================================
 //=====================================================================
+static int getRecordingSize(const ELRSTxRate* rate)
+{
+    return TELEMETRY_LEAD + ELRSLoraDecoder::getLength(rate) + TELEMETRY_TAIL;
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::haveTelemetryMemory(int rateHz) const
+{
+    const ELRSTxRate* rate = ELRSTxProtocol::findRate(rateHz);
+    return rate && this->decoder && (ELRSRecorder::getSize() >= getRecordingSize(rate));
+}
+
+//=====================================================================
+//=====================================================================
 bool ELRSTxRadio::allocateReceiver(const ELRSTxRate* rate)
 {
-    if (!ELRSRecorder::allocate(TELEMETRY_LEAD + ELRSLoraDecoder::getLength(rate) + TELEMETRY_TAIL)) return false;
+    if (!ELRSRecorder::allocate(getRecordingSize(rate))) return false;
     if (!this->decoder) this->decoder = new (std::nothrow) ELRSLoraDecoder();
     return this->decoder != NULL;
 }
 
 //=====================================================================
 //=====================================================================
-bool ELRSTxRadio::changeRate(int rateHz, uint8_t telemetryRatio)
+bool ELRSTxRadio::announceRate(int rateHz)
 {
     const ELRSTxRate* rate = ELRSTxProtocol::findRate(rateHz);
     if (!rate || !this->task) return false;
-    if ((telemetryRatio == 1) || (telemetryRatio & (telemetryRatio - 1))) return false;
 
     this->protocol.announceRate(rate);
+    return true;
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::changeRate(int rateHz, uint8_t telemetryRatio)
+{
+    if ((telemetryRatio == 1) || (telemetryRatio & (telemetryRatio - 1))) return false;
+    if (!this->announceRate(rateHz)) return false;
     const uint32_t t = millis();
-    while (!this->protocol.isAnnounced() && (millis() - t < 500)) delay(1);
+    while (!this->isRateAnnounced() && (millis() - t < 500)) delay(1);
     this->end();
     this->protocol.changeRate(telemetryRatio);
     return this->startTask();
@@ -544,6 +567,7 @@ void ELRSTxRadio::run()
                 sent = true;
             }
             portENABLE_INTERRUPTS();
+            if (sent) this->protocol.packetSent();
 
             if (!this->holdTx)
             {

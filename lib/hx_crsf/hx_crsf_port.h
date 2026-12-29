@@ -58,6 +58,11 @@ private:
     uint16_t channels[CRSF_CHANNELS_COUNT];
     unsigned long lastChannelsTime;
     Slot slots[CRSF_SLOT_COUNT];
+    //The Arduino loop handles settings. Never access JSON or flash in the UART task.
+    HXCRSFRequest requests[4];
+    uint8_t head, pending, parameterCount;
+    bool elrsMenu;
+    Slot response;
 
     //used in the task only
     uint8_t candidate;          //index of baudrate and polarity
@@ -107,6 +112,10 @@ public:
 
     //Frame is dropped if there are too many frames waiting
     void setTelemetry( const uint8_t* frame, uint8_t size );
+
+    void setMenu( uint8_t count, bool elrs );
+    bool takeRequest( HXCRSFRequest& request );
+    void setResponse( const uint8_t* frame, uint8_t size );
 };
 
 #endif

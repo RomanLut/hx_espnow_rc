@@ -35,6 +35,8 @@ public:
     //size: maximum number of samples in a recording
     static bool allocate(int size);
     static bool isAllocated();
+    //Maximum number of samples in a recording, 0 - not allocated
+    static int getSize();
     //Call on core 0
     static bool installInterrupt();
 

@@ -120,7 +120,33 @@ If protocol or baudrate is changed in RC controller, module switches to it in 1-
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/build19.jpg "Build step")
 ![alt text](https://raw.githubusercontent.com/RomanLut/hx_espnow_rc/main/doc/ExternalModule.jpg "Build step")
 
-# See next
+## ExpressLRS Lua menu
+
+The JR module supports the [official ExpressLRS Lua tool](https://github.com/ExpressLRS/Lua/releases) over CRSF, including the older `elrs.lua` script. The script runs on the handset. The module supplies the menu. SBUS and the DIY transmitter do not provide this interface.
+
+1. Select **CRSF** for the external module in EdgeTX. Use 400000 baud. Wait for CH16 to select a profile.
+2. Open **Tools → ExpressLRS**. **Active Prof.** shows the number selected by CH16, for example `8`. This field is read-only.
+3. Edit the settings of the active [ELRS profile](mode_elrs.md#parameters).
+4. **Disarm the model and lower CH5.** The module saves the settings 3 seconds after the last change and applies them, as ExpressLRS does. This interrupts the radio link for a moment. Do not power off earlier. While CH5 is high, nothing is saved and the header shows **Lower CH5 to save**.
+
+| Menu item | Effect |
+| --- | --- |
+| Packet Rate | 50, 150, 250 or 500 Hz. A connected receiver is told to change the rate too. Power cycle it if it does not reconnect. |
+| Telem Ratio | Std, Off or a fixed ratio from 1:2 to 1:128. |
+| TX Power | 1, 10, 25, 50, 100 or 130 mW. |
+| Switch Mode | Wide or Hybrid. |
+| Model ID | -1 disables Model Match. Otherwise choose 0–63 to match the receiver. |
+| Freq Trim | Crystal correction in ppm, from -100 to 100. |
+
+Only an active ELRS profile exposes the six radio settings. The module saves them in the active `profileN.json`. The binding phrase stays in the profile and is never sent to the handset. Use Configuration mode to set it before using a new ELRS profile.
+
+### Enable WiFi
+
+With an ELRS profile active, open **Tools → ExpressLRS → WiFi Connectivity → Enable WiFi**. Disarm the model, lower CH5 and confirm within 15 seconds. The JR module restarts directly in [Configuration mode](mode_configuration.md) using profile 10. This interrupts the radio link. Changed settings are saved before the restart.
+
+Connect to the module’s WiFi network (default `hxrct`) and open [192.168.4.1](http://192.168.4.1/). Power cycle the module to resume the profile selected by CH16.
+
+# Profile selection with CH16
 
 Module can work in multiple modes. Mode is configured in profile. Profile is selected depending on CH16 value from RC Controller. Configure CH16 mixer to output constant value in OpenTX (use MAX with Weight 0 and adjust Offset).
 

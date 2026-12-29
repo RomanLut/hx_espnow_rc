@@ -236,11 +236,52 @@ static void testFrames(int lossPercent)
 
 //=====================================================================
 //=====================================================================
+//New rate is announced in packets which are really sent, also if the transmitter was late for a while
+static void testAnnounce(const ELRSTxRate* rate, const ELRSTxRate* next, int ratio, int late)
+{
+    ELRSTxProtocol protocol;
+    protocol.init(uid, rate, ratio, false);
+    uint16_t channels[ELRS_CHANNELS_COUNT];
+    for (auto& c : channels) c = 992;
+    protocol.announceRate(next);
+    int heard = 0;
+    int slot = 0;
+    for (; !protocol.isAnnounced() && (slot < 1000); slot++, protocol.nextSlot())
+    {
+        if (protocol.isTelemetrySlot()) continue;
+        uint8_t packet[8];
+        const bool sync = protocol.buildPacket(packet, channels, 0, false, true, slot * rate->interval / 1000);
+        if (slot < late) continue;
+        protocol.packetSent();
+        if (sync && (packet[3] == next->code)) heard++;
+    }
+    check(protocol.isAnnounced(), "rate is not announced");
+    check(heard >= 8, "announcements were not sent");
+    check((slot - late) * rate->interval < 900000, "announcement is too long");
+    protocol.changeRate(ratio);
+    check(protocol.getRate() == next, "rate");
+}
+
+//=====================================================================
+//=====================================================================
 int main()
 {
     ELRSLoraDecoder* decoder = new ELRSLoraDecoder();
     for (int i = 0; i < ELRS_RATES_COUNT; i++) testDecoder(decoder, &HX_ELRS_RATES[i]);
     delete decoder;
+
+    for (int i = 0; i < ELRS_RATES_COUNT; i++)
+    {
+        for (int k = 0; k < ELRS_RATES_COUNT; k++)
+        {
+            for (int ratio : { 0, 2, 4, 64 })
+            {
+                if (i == k) continue;
+                testAnnounce(&HX_ELRS_RATES[i], &HX_ELRS_RATES[k], ratio, 0);
+                testAnnounce(&HX_ELRS_RATES[i], &HX_ELRS_RATES[k], ratio, 50);
+            }
+        }
+    }
 
     testFrames(0);
     testFrames(30);

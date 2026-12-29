@@ -62,4 +62,5 @@ public:
     bool sendCRSFFrame( const uint8_t* frame, uint8_t size );
 
     Protocol getProtocol() const { return this->protocol; }
+    HXCRSFPort& getCRSFPort() { return crsfPort; }
 };

@@ -90,7 +90,9 @@ HardwareSerial* TXMain::USBTelemetryOutputInitStatic(int baudRate)
     serial 2 - bt
   */
 
+#if HXRC_LOG_ENABLED
   HXRCSetLogStream( externalBTSerial.getStream() );
+#endif
   Serial.begin(baudRate);
 
   return &Serial;
@@ -101,6 +103,9 @@ HardwareSerial* TXMain::USBTelemetryOutputInitStatic(int baudRate)
 //=====================================================================
 void TXMain::setup()
 {
+#if !HXRC_LOG_ENABLED
+  esp_log_level_set("*", ESP_LOG_NONE);
+#endif
   this->initLedPin();
   this->setLed(true);
 
@@ -162,7 +167,7 @@ void TXMain::loadLastProfile()
 
   if (error)
   {
-    Serial.println(F("Failed to read file, using default configuration"));
+    HXRCLOG.println(F("Failed to read file, using default configuration"));
     return;
   }
 
@@ -176,7 +181,7 @@ void TXMain::saveLastProfile()
   File configFile = SPIFFS.open("/lastState.json", FILE_WRITE);
   if (!configFile) 
   {
-    Serial.println("- failed to open config file for writing");
+    HXRCLOG.println("- failed to open config file for writing");
     return;
   }
   DynamicJsonDocument json(512);

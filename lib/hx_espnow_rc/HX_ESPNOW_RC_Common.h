@@ -26,7 +26,14 @@
 //#include <esp_wifi_internal.h> 
 #endif
 
+#if defined(HXRC_TX_SILENT_RELEASE) && !defined(__PLATFORMIO_BUILD_DEBUG__)
+#define HXRC_LOG_ENABLED 0
+// Skip the whole print statement, including evaluation of its arguments.
+#define HXRCLOG while (false) (*HXRCGetLogStream())
+#else
+#define HXRC_LOG_ENABLED 1
 #define HXRCLOG (*HXRCGetLogStream())
+#endif
 
 #define DEFAULT_PACKET_SEND_PERIOD_MS       20      //50Hz
 #define DEFAULT_PACKET_SEND_PERIOD_LR_MS    20      //50Hz

@@ -47,7 +47,7 @@ private:
 
     unsigned long lastCycleTime = 0; 
 
-    int getProfileIndexFromChannelValue( int value);
+    static int configSource;
 
     void initTelemetryOutput( JsonDocument* json, HC06Interface* externalBTSerial );
 
@@ -57,6 +57,8 @@ protected:
 
 public:
     static ModeBase* currentModeHandler;
+    static int getProfileIndexFromChannelValue( int value );
+    static void enterConfigUntilCH16Changes( int source );
 
     bool USBSerialTelemetryOutput;
     int USBSerialBaudRate;

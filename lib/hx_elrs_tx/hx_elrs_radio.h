@@ -118,6 +118,14 @@ public:
     bool begin(const uint8_t* uid, int rateHz, uint8_t telemetryRatio, bool hybridSwitches, int powerMw);
     void end();
 
+    //Is there enough memory for telemetry at this rate? It can be allocated only before the first begin():
+    //there are no large blocks of memory later. Slower rates require more memory.
+    bool haveTelemetryMemory(int rateHz) const;
+
+    //Tells connected receiver to change the rate, until isRateAnnounced(). This transmitter stays on the current rate.
+    //Packets are sent only while setChannels() is called.
+    bool announceRate(int rateHz);
+    bool isRateAnnounced() const { return this->protocol.isAnnounced(); }
     //Moves connected receiver to another rate. Blocks for up to 0.5s.
     bool changeRate(int rateHz, uint8_t telemetryRatio);
     bool isRunning() const { return this->running; }
@@ -144,6 +152,8 @@ public:
     //false if telemetry is off, or there is not enough memory
     bool isTelemetryEnabled() const { return this->telemetryEnabled; }
     void getTelemetry(ELRSTelemetryState* result);
+    //millis() of the last correct packet. Valid if connected.
+    uint32_t getLastTelemetryTime() const { return this->lastTelemetryTime; }
     //CRSF frame from flight controller, up to ELRS_FRAME_SIZE_MAX bytes. Returns its size, or 0.
     int takeTelemetryFrame(uint8_t* buffer);
 };
