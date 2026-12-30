@@ -272,8 +272,9 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
         }
         else
         {
+            //the same ranges as in ExpressLRS: 6 equal ranges and the middle
             int position = 7;       //middle
-            if ((v < 992 - 60) || (v > 992 + 60)) position = limit(((v - 191) * 10 / (1792 - 191) + 1) / 2, 0, 5);
+            if ((v < 992 - 68) || (v > 992 + 68)) position = limit(v - 191, 0, 1792 - 191) * 6 / (1792 - 191 + 1);
             switches = (this->nextSwitch << 3) | position;
         }
         this->nextSwitch = (this->nextSwitch + 1) % 7;

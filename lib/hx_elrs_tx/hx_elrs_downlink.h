@@ -36,13 +36,18 @@ private:
     uint8_t nextPiece;
     bool finished;
     bool ack;
+    int packetSize;
 
     void processPiece(uint8_t index, uint8_t resyncIndex, const uint8_t* data, int size);
 
 public:
     ELRSDownlink();
 
-    void reset();
+    //Call before a new connection.
+    //ExpressLRS receiver does not start frames again after the link was lost or this transmitter was restarted,
+    //only if the size of packets is changed. Otherwise the current frame goes on. If both sides do not agree, frames stop for up to 15 seconds.
+    //size: ELRS_PACKET_SIZE or ELRS_PACKET_SIZE_FULL
+    void start(int size);
 
     //size: ELRS_PACKET_SIZE or ELRS_PACKET_SIZE_FULL
     //slot: number of the slot in which the packet was received

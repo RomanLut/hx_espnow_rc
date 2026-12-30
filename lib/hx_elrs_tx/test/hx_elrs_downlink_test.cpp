@@ -107,6 +107,38 @@ static std::vector<int16_t> makeSignal(const ELRSTxRate* rate, const uint8_t* pa
 
 //=====================================================================
 //=====================================================================
+//The same recording in one or several parts of memory
+struct SplitSamples : ELRSSamples
+{
+    std::vector<int16_t> memory[ELRS_SAMPLES_PARTS_MAX];
+
+    //sizes of all parts but the last one
+    SplitSamples(const std::vector<int16_t>& iq, const std::vector<int>& sizes)
+    {
+        this->count = iq.size() / 2;
+        this->partsCount = 0;
+        int start = 0;
+        for (const int size : sizes)
+        {
+            this->add(iq, start, start + size + ELRS_SAMPLES_GUARD);
+            start += size;
+        }
+        this->add(iq, start, this->count);
+        ELRSCopyGuards(*this);
+    }
+
+    void add(const std::vector<int16_t>& iq, int start, int end)
+    {
+        std::vector<int16_t>& m = this->memory[this->partsCount];
+        m.assign(iq.begin() + 2 * start, iq.begin() + 2 * end);
+        //the guard has to be written by ELRSCopyGuards()
+        if (end < this->count) std::fill(m.end() - 2 * ELRS_SAMPLES_GUARD, m.end(), 32767);
+        this->parts[this->partsCount++] = { start, m.data() };
+    }
+};
+
+//=====================================================================
+//=====================================================================
 static uint8_t expectedSlot;
 static int expectedSize;
 static bool checkPacket(const uint8_t* packet, void* context)
@@ -150,8 +182,22 @@ static void testDecoder(ELRSLoraDecoder* decoder, const ELRSTxRate* rate)
             ELRSLoraResult result;
             const bool known = i & 1;
             const float error = (int)(generator() % 13) - 6;
-            const bool ok = decoder->decode(iq.data(), iq.size() / 2, t + error, 40, known ? freqOffset + 500 : 0, known, checkPacket, &expectedSlot, &result) &&
-                checkPacket(result.packet, &expectedSlot) && ELRSLoraDecoder::isSure(result);
+            const SplitSamples whole(iq, std::vector<int>());
+            const bool found = decoder->decode(whole, t + error, 40, known ? freqOffset + 500 : 0, known, checkPacket, &expectedSlot, &result);
+
+            //the decoder begins with the frequency offset of the previous packet, so start it again
+            ELRSLoraResult wholeResult;
+            decoder->init(rate, false);
+            const bool wholeFound = decoder->decode(whole, t + error, 40, known ? freqOffset + 500 : 0, known, checkPacket, &expectedSlot, &wholeResult);
+            decoder->init(rate, false);
+            //all borders are inside of the packet
+            const int range = ELRSLoraDecoder::getLength(rate) / 3;
+            const SplitSamples split(iq, {(int)t + (int)(generator() % range), 1 + (int)(generator() % range), ELRS_SAMPLES_GUARD + (int)(generator() % (range - 10))});
+            ELRSLoraResult splitResult;
+            const bool splitFound = decoder->decode(split, t + error, 40, known ? freqOffset + 500 : 0, known, checkPacket, &expectedSlot, &splitResult);
+            check((splitFound == wholeFound) && (memcmp(&splitResult, &wholeResult, sizeof(wholeResult)) == 0), "recording in parts");
+
+            const bool ok = found && checkPacket(result.packet, &expectedSlot) && ELRSLoraDecoder::isSure(result);
             if (!ok) continue;
             good++;
             check(memcmp(result.packet, packet, rate->size) == 0, "packet is not the same");
@@ -170,7 +216,7 @@ static void testDecoder(ELRSLoraDecoder* decoder, const ELRSTxRate* rate)
         for (auto& v : iq) v = (int16_t)(300 * gauss());
         ELRSLoraResult result;
         expectedSlot = i;
-        wrong += decoder->decode(iq.data(), iq.size() / 2, 40, 40, 0, false, checkPacket, &expectedSlot, &result) && checkPacket(result.packet, &expectedSlot) && ELRSLoraDecoder::isSure(result);
+        wrong += decoder->decode(SplitSamples(iq, std::vector<int>()), 40, 40, 0, false, checkPacket, &expectedSlot, &result) && checkPacket(result.packet, &expectedSlot) && ELRSLoraDecoder::isSure(result);
     }
     check(wrong == 0, "packet in noise");
 }
@@ -183,7 +229,15 @@ static void testFrames(int size, int lossPercent)
     const bool full = size == ELRS_PACKET_SIZE_FULL;
     const int payload = full ? 1 : 2;       //place in the packet
     ELRSDownlink downlink;
-    downlink.reset();
+
+    //receiver starts from the beginning after packet size is changed, also in the middle of a frame
+    const uint8_t old[ELRS_PACKET_SIZE_MAX] = { (uint8_t)(full ? 1 : 1 | (1 << 3)), (uint8_t)(full ? 1 : 0xc8), 0xc8, 60 };
+    const int oldSize = full ? ELRS_PACKET_SIZE : ELRS_PACKET_SIZE_FULL;
+    downlink.start(oldSize);
+    downlink.process(old, oldSize);
+    check(downlink.getAck(), "start of a frame is confirmed");
+    downlink.start(size);
+    check(!downlink.getAck(), "old confirmation after packet size is changed");
 
     bool expectedAck = true;
     int got = 0;
@@ -221,6 +275,9 @@ static void testFrames(int size, int lossPercent)
             const uint8_t slot = generator();
             finishPacket(packet, size, slot);
 
+            //the link is lost, or this transmitter is started again. Receiver goes on with the current frame.
+            if (generator() % 50 == 0) downlink.start(size);
+
             if ((int)(generator() % 100) >= lossPercent)
             {
                 check(ELRSDownlink::isValid(packet, size, crcSeed, slot), "crc");
@@ -244,6 +301,11 @@ static void testFrames(int size, int lossPercent)
     check(got == 200, "frames are lost");
 
     ELRSUplinkStatistics s;
+    uint8_t statistics[ELRS_PACKET_SIZE_MAX] = { 0 };
+    memcpy(statistics + payload, "\x4d\x80\x63\xec", 4);
+    downlink.start(size);
+    check(!downlink.getStatistics(&s), "old statistics");
+    downlink.process(statistics, size);
     check(downlink.getStatistics(&s) && (s.rssi1 == -77) && (s.antenna == 0) && (s.rssi2 == 0) && s.modelMatch && (s.linkQuality == 99) && (s.snr == -5), "statistics");
 }
 
@@ -273,6 +335,33 @@ static void testAnnounce(const ELRSTxRate* rate, const ELRSTxRate* next, int rat
     check((slot - late) * rate->interval < 900000, "announcement is too long");
     protocol.changeRate(ratio);
     check(protocol.getRate() == next, "rate");
+}
+
+//=====================================================================
+//=====================================================================
+//Switches of the Hybrid mode: 6 equal ranges and the middle, the last switch has 16 positions
+static void testHybrid()
+{
+    //first and last value of every position, as in ExpressLRS
+    static const int ranges[][3] = { { 0, 457, 0 }, { 458, 724, 1 }, { 725, 923, 2 }, { 924, 1060, 7 }, { 1061, 1258, 3 }, { 1259, 1525, 4 }, { 1526, 1984, 5 } };
+
+    ELRSTxProtocol protocol;
+    protocol.init(uid, ELRSTxProtocol::findRate(250), 0, ELRS_SWITCHES_HYBRID);
+    uint16_t channels[ELRS_CHANNELS_COUNT];
+    for (const auto& range : ranges)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            for (auto& c : channels) c = range[i];
+            for (int k = 0; k < 14; k++, protocol.nextSlot())
+            {
+                uint8_t packet[ELRS_PACKET_SIZE_MAX];
+                while (protocol.buildPacket(packet, channels, 0, false, true, 0)) protocol.nextSlot();
+                const int number = (packet[6] >> 3) & 7;
+                if (number < 6) check((packet[6] & 7) == range[2], "hybrid: position");
+            }
+        }
+    }
 }
 
 //=====================================================================
@@ -356,6 +445,8 @@ int main()
             }
         }
     }
+
+    testHybrid();
 
     for (int hz : { 100, 333 })
     {

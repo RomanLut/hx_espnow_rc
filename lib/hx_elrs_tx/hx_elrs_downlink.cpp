@@ -20,15 +20,19 @@
 //=====================================================================
 ELRSDownlink::ELRSDownlink()
 {
-    this->reset();
+    this->packetSize = 0;
+    this->start(ELRS_PACKET_SIZE);
 }
 
 //=====================================================================
 //=====================================================================
-void ELRSDownlink::reset()
+void ELRSDownlink::start(int size)
 {
     memset(&this->statistics, 0, sizeof(this->statistics));
     this->haveStatistics = false;
+    if (size == this->packetSize) return;
+
+    this->packetSize = size;
     this->frameSize = 0;
     this->nextPiece = 1;
     this->finished = false;

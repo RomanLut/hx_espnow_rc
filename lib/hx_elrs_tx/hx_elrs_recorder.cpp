@@ -31,6 +31,9 @@
 #define CAPTURE_HALF_WORDS  8192
 #define CAPTURE_MARGIN      0x4000u         //free memory starts up to 15kb before the capture memory
 
+#define PART_MIN            512             //samples. filter() uses the beginning of the first part before the recording
+#define SAMPLE_SIZE         (2 * sizeof(int16_t))
+
 #define HALF_SAMPLES        8188
 #define HALVES_MAX          24
 #define ISR_EARLY_CYCLES    1500
@@ -73,7 +76,8 @@ static DRAM_ATTR __attribute__((aligned(4))) const FilterTable filterTable =
 };
 
 static uint32_t* const capture = (uint32_t*)CAPTURE_ADDRESS;
-static int16_t* results = NULL;
+static uint8_t* captureBlock = NULL;                                    //with the margin before the capture memory
+static ELRSSamples results;
 static int resultsMax = 0;
 static const FilterTable* tables[2] = { &filterTable, &filterTable };   //each core has its own copy, otherwise they wait for each other
 static uint32_t seam[FILTER_TAPS + 2];                                  //values of 8MS/s that both cores need
@@ -332,6 +336,21 @@ static void IRAM_ATTR __attribute__((noinline)) getSpan(int k, int* a, int* b)
 
 //=====================================================================
 //=====================================================================
+//Results from a up to and without b, see filterRun(). shift: the time of result 0 before the half
+static void IRAM_ATTR __attribute__((noinline)) filterResults(const uint32_t* y, int y0, int shift, int a, int b, int quarter, const FilterTable& table)
+{
+    int part = 0;
+    while (a < b)
+    {
+        part = ELRSFindPart(results, a, part);
+        const int end = part + 1 < results.partsCount ? min(b, results.parts[part + 1].start) : b;
+        filterRun(y, y0, 128 * a - shift, end - a, quarter, table, results.parts[part].iq + 2 * (a - results.parts[part].start));
+        a = end;
+    }
+}
+
+//=====================================================================
+//=====================================================================
 //One core's part of the half: core 0 the first results, core 1 the others, or all of them if it is alone
 static void IRAM_ATTR __attribute__((noinline)) filterPart(int k, int core, bool alone)
 {
@@ -350,13 +369,19 @@ static void IRAM_ATTR __attribute__((noinline)) filterPart(int k, int core, bool
         int c;
         int d = 0;
         if (k) getSpan(k - 1, &c, &d);
-        for (int i = 2 * d; i < 2 * a; i++) results[i] = 0;
+        for (int i = d, part = 0; i < a; i++)
+        {
+            part = ELRSFindPart(results, i, part);
+            int16_t* const iq = results.parts[part].iq + 2 * (i - results.parts[part].start);
+            iq[0] = 0;
+            iq[1] = 0;
+        }
     }
 
     if (alone)
     {
         filterHalf(w, 0, values, w);
-        filterRun(w, 0, 128 * a - shift, b - a, quarter, table, results + 2 * a);
+        filterResults(w, 0, shift, a, b, quarter, table);
     }
     else
     {
@@ -370,7 +395,7 @@ static void IRAM_ATTR __attribute__((noinline)) filterPart(int k, int core, bool
             rec.prepared = k + 1;       //core 1 can overwrite it now
             filterHalf(w, 0, m, w);
             for (int i = 0; i < FILTER_TAPS + 2; i++) w[m + i] = seam[i];
-            filterRun(w, 0, 128 * a - shift, middle - a, quarter, table, results + 2 * a);
+            filterResults(w, 0, shift, a, middle, quarter, table);
         }
         else
         {
@@ -379,7 +404,7 @@ static void IRAM_ATTR __attribute__((noinline)) filterPart(int k, int core, bool
                 if (rec.failed) return;
             }
             filterHalf(w, m, values, w + 2 * m);
-            filterRun(w + 2 * m, m, 128 * middle - shift, b - middle, quarter, table, results + 2 * middle);
+            filterResults(w + 2 * m, m, shift, middle, b, quarter, table);
         }
     }
 
@@ -395,13 +420,6 @@ static void IRAM_ATTR __attribute__((noinline)) filterPart(int k, int core, bool
 
 //=====================================================================
 //=====================================================================
-bool ELRSRecorder::isAllocated()
-{
-    return results != NULL;
-}
-
-//=====================================================================
-//=====================================================================
 int ELRSRecorder::getSize()
 {
     return resultsMax;
@@ -409,42 +427,96 @@ int ELRSRecorder::getSize()
 
 //=====================================================================
 //=====================================================================
-bool ELRSRecorder::allocate(int size)
+static void freeResults()
 {
-    static bool haveCapture = false;
-
-    if (!haveCapture)
+    for (int i = 0; i < results.partsCount; i++)
     {
-        //A block which contains the required addresses. Allocator offers other parts of memory first.
-        void* wrong[8];
-        int count = 0;
-        while (count < 8)
-        {
-            uint8_t* p = (uint8_t*)heap_caps_malloc(CAPTURE_SIZE + CAPTURE_MARGIN, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-            if (!p) break;
-            if (((uint32_t)p <= CAPTURE_ADDRESS) && ((uint32_t)p + CAPTURE_MARGIN >= CAPTURE_ADDRESS))
-            {
-                haveCapture = true;
-                break;
-            }
-            wrong[count++] = p;
-        }
-        while (count > 0) heap_caps_free(wrong[--count]);
-        if (!haveCapture) return false;
+        if ((uint8_t*)results.parts[i].iq != captureBlock) heap_caps_free(results.parts[i].iq);
+    }
+    results.partsCount = 0;
+    resultsMax = 0;
+}
+
+//=====================================================================
+//=====================================================================
+static bool allocateResults(int size)
+{
+    //The first part is the margin before the capture memory. It is allocated anyway.
+    int count = 0;
+    const int margin = (int)((CAPTURE_ADDRESS - (uint32_t)captureBlock) / SAMPLE_SIZE) - ELRS_SAMPLES_GUARD;
+    if (margin >= PART_MIN)
+    {
+        results.parts[0] = { 0, (int16_t*)captureBlock };
+        results.partsCount = 1;
+        count = min(margin, size);
     }
 
-    if (resultsMax >= size) return true;
-
-    if (results) heap_caps_free(results);
-    resultsMax = 0;
-    results = (int16_t*)heap_caps_malloc(size * 2 * sizeof(int16_t) + sizeof(FilterTable), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!results) return false;
+    //One more part. If there is no free block for it, several smaller ones.
+    while (count < size)
+    {
+        if (results.partsCount == ELRS_SAMPLES_PARTS_MAX) return false;
+        const int left = size - count + ELRS_SAMPLES_GUARD;
+        const int n = min(left, (int)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / SAMPLE_SIZE));
+        if ((n < left) && (n < PART_MIN)) return false;
+        int16_t* iq = (int16_t*)heap_caps_malloc(n * SAMPLE_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (!iq) return false;
+        results.parts[results.partsCount++] = { count, iq };
+        count += n - ELRS_SAMPLES_GUARD;
+    }
     resultsMax = size;
+    return true;
+}
 
-    FilterTable* copy = (FilterTable*)(results + 2 * size);
+//=====================================================================
+//=====================================================================
+bool ELRSRecorder::allocateCapture()
+{
+    if (captureBlock) return true;
+
+    //A block which contains the required addresses. Allocator offers other parts of memory first.
+    void* wrong[8];
+    int count = 0;
+    while (count < 8)
+    {
+        uint8_t* p = (uint8_t*)heap_caps_malloc(CAPTURE_MARGIN + CAPTURE_SIZE + sizeof(FilterTable), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (!p) break;
+        if (((uint32_t)p <= CAPTURE_ADDRESS) && ((uint32_t)p + CAPTURE_MARGIN >= CAPTURE_ADDRESS))
+        {
+            captureBlock = p;
+            break;
+        }
+        wrong[count++] = p;
+    }
+    while (count > 0) heap_caps_free(wrong[--count]);
+    if (!captureBlock) return false;
+
+    FilterTable* copy = (FilterTable*)(CAPTURE_ADDRESS + CAPTURE_SIZE);
     memcpy(copy, &filterTable, sizeof(FilterTable));
     tables[1] = copy;
     return true;
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSRecorder::allocate(int size, int reserve)
+{
+    if (!allocateCapture()) return false;
+    if (resultsMax >= size) return true;
+
+    freeResults();
+    if (allocateResults(size) && ((int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= reserve)) return true;
+    freeResults();
+    return false;
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSRecorder::release()
+{
+    freeResults();
+    heap_caps_free(captureBlock);
+    captureBlock = NULL;
+    tables[1] = &filterTable;
 }
 
 //=====================================================================
@@ -566,7 +638,8 @@ int ELRSRecorder::filter()
     //the first half would take 30us longer otherwise, which is too long. Results are written again later.
     for (int quarter = 0; quarter < 2; quarter++)
     {
-        filterRun((const uint32_t*)results, 0, 128 * FILTER_PHASES, 4 * FILTER_PHASES, quarter, *tables[1], results);
+        int16_t* const iq = results.parts[0].iq;
+        filterRun((const uint32_t*)iq, 0, 128 * FILTER_PHASES, 4 * FILTER_PHASES, quarter, *tables[1], iq);
     }
 
     for (int k = 0; k < rec.halves; k++)
@@ -588,12 +661,15 @@ int ELRSRecorder::filter()
         return 0;
     }
     stats.good++;
+
+    ELRSCopyGuards(results);
+    results.count = rec.count;
     return rec.count;
 }
 
 //=====================================================================
 //=====================================================================
-const int16_t* ELRSRecorder::getSamples()
+const ELRSSamples& ELRSRecorder::getSamples()
 {
     return results;
 }

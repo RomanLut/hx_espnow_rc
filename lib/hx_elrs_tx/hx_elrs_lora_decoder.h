@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <string.h>
 
 #include "hx_elrs_protocol.h"
 
@@ -16,6 +17,44 @@
 #define ELRS_SAMPLES_PER_US     1.625f
 #define ELRS_SYMBOL_MAX         256         //chips
 #define ELRS_FREQ_OFFSET_MAX    170000      //Hz. The next channel, 1 MHz away, would show up at +-187500
+
+#define ELRS_SAMPLES_PARTS_MAX  4
+#define ELRS_SAMPLES_GUARD      3
+
+//Recording, I/Q pairs. It can lie in several parts of memory, because there is no large free block in most cases.
+//Every part goes on for ELRS_SAMPLES_GUARD samples of the next one, so 4 samples in a row can be read from the part of the first one.
+typedef struct
+{
+    int count;              //samples
+    int partsCount;
+    struct
+    {
+        int start;          //number of the first sample
+        int16_t* iq;
+    } parts[ELRS_SAMPLES_PARTS_MAX];
+} ELRSSamples;
+
+//=====================================================================
+//=====================================================================
+//Part which holds the sample. from: this part or a later one
+static inline int ELRSFindPart(const ELRSSamples& samples, int index, int from = 0)
+{
+    while ((from + 1 < samples.partsCount) && (samples.parts[from + 1].start <= index)) from++;
+    return from;
+}
+
+//=====================================================================
+//=====================================================================
+//Call after all parts are written
+static inline void ELRSCopyGuards(const ELRSSamples& samples)
+{
+    //from the end: a part can be shorter than the guard
+    for (int i = samples.partsCount - 2; i >= 0; i--)
+    {
+        const int size = samples.parts[i + 1].start - samples.parts[i].start;
+        memcpy(samples.parts[i].iq + 2 * size, samples.parts[i + 1].iq, ELRS_SAMPLES_GUARD * 2 * sizeof(int16_t));
+    }
+}
 
 typedef struct
 {
@@ -62,10 +101,10 @@ private:
 
     void fft();
     void setFraction(float value);
-    int transformSymbol(const int16_t* iq, int count, float t, bool isUp, bool add);
+    int transformSymbol(const ELRSSamples& samples, float t, bool isUp, bool add);
     float getClearness(int k) const;
     float getPeak(int k) const;
-    float findStart(const int16_t* iq, int count, float* t, float* offset);
+    float findStart(const ELRSSamples& samples, float* t, float* offset);
     int correct(int planes, uint8_t* packet) const;
 
 public:
@@ -83,7 +122,7 @@ public:
     //freqOffset: expected offset, Hz. known - it is an average of the previous packets.
     //If the message itself is received without any doubt and checksum is correct, redundancy is not decoded.
     //Returns false if there is no packet. Checksum has to be checked in the result!
-    bool decode(const int16_t* iq, int count, float t, float window, float freqOffset, bool known, ELRSPacketCheck check, void* context, ELRSLoraResult* result);
+    bool decode(const ELRSSamples& samples, float t, float window, float freqOffset, bool known, ELRSPacketCheck check, void* context, ELRSLoraResult* result);
 
     //Is the packet confirmed by more than its checksum? Noise leaves a third or more of the redundant bits wrong.
     static bool isSure(const ELRSLoraResult& result);

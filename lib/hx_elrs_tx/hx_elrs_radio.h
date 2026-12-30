@@ -105,7 +105,9 @@ private:
     static bool startPhy();
     bool startTask();
     bool allocateReceiver(const ELRSTxRate* rate);
-    bool startReceiveTask();
+    void releaseReceiver();
+    bool startTasks(bool useTelemetry);
+    bool startReceiveTask(bool useTelemetry);
     bool isConnected() const;
     void resetConnection();
 
@@ -119,7 +121,7 @@ public:
     void end();
 
     //Is there enough memory for telemetry at this rate? It can be allocated only before the first begin():
-    //there are no large blocks of memory later. Slower rates require more memory.
+    //there is not enough free memory later. Slower rates require more memory.
     bool haveTelemetryMemory(int rateHz) const;
 
     //Tells connected receiver to change the rate, until isRateAnnounced(). This transmitter stays on the current rate.

@@ -176,37 +176,50 @@ int ELRSLoraDecoder::getLength(const ELRSTxRate* rate)
 //Powers of all tones of the symbol which starts at sample t. add: add to the previous result.
 //Returns the strongest tone, or -1 if the symbol is outside of the recording.
 //Resolution of time is 1/2 of sample: at most 1/8 of chip off, which costs 0.7dB for the worst value.
-int ELRSLoraDecoder::transformSymbol(const int16_t* iq, int count, float t, bool isUp, bool add)
+int ELRSLoraDecoder::transformSymbol(const ELRSSamples& samples, float t, bool isUp, bool add)
 {
     const int chips = 1 << this->sf;
     const int half = (int)(2 * t + 65536.5f) - 65536;       //rounded, also below 0
     const int at = half >> 1;
-    if ((at < 1) || (at + 2 * chips + 1 > count))
+    if ((at < 1) || (at + 2 * chips + 1 > samples.count))
     {
         this->sum = 1;
         if (!add) memset(this->power, 0, sizeof(this->power));
         return -1;
     }
 
-    const int16_t* x = iq + 2 * at;
     const Complex* c = isUp ? this->up : this->down;
-    if (half & 1)
+    int part = 0;
+    for (int n = 0; n < chips;)
     {
-        //between two samples: -1 9 9 -1
-        for (int n = 0; n < chips; n++, x += 4)
+        //chip n takes samples from first + 2n to first + 2n + 3
+        const int first = at - 1;
+        part = ELRSFindPart(samples, first + 2 * n, part);
+        int end = chips;
+        if (part + 1 < samples.partsCount)
         {
-            const float r = (9 * (x[0] + x[2]) - x[-2] - x[4]) * 0.0625f;
-            const float i = (9 * (x[1] + x[3]) - x[-1] - x[5]) * 0.0625f;
-            this->buffer[n] = { r * c[n].r - i * c[n].i, r * c[n].i + i * c[n].r };
+            const int m = (samples.parts[part + 1].start - first + 1) / 2;
+            if (m < end) end = m;
         }
-    }
-    else
-    {
-        for (int n = 0; n < chips; n++, x += 4)
+        const int16_t* x = samples.parts[part].iq + 2 * (at + 2 * n - samples.parts[part].start);
+        if (half & 1)
         {
-            const float r = x[0];
-            const float i = x[1];
-            this->buffer[n] = { r * c[n].r - i * c[n].i, r * c[n].i + i * c[n].r };
+            //between two samples: -1 9 9 -1
+            for (; n < end; n++, x += 4)
+            {
+                const float r = (9 * (x[0] + x[2]) - x[-2] - x[4]) * 0.0625f;
+                const float i = (9 * (x[1] + x[3]) - x[-1] - x[5]) * 0.0625f;
+                this->buffer[n] = { r * c[n].r - i * c[n].i, r * c[n].i + i * c[n].r };
+            }
+        }
+        else
+        {
+            for (; n < end; n++, x += 4)
+            {
+                const float r = x[0];
+                const float i = x[1];
+                this->buffer[n] = { r * c[n].r - i * c[n].i, r * c[n].i + i * c[n].r };
+            }
         }
     }
 
@@ -274,7 +287,7 @@ static float wrap(float value, int range)
 //=====================================================================
 //Two sync chirps and two down-chirps, expected at sample t with frequency offset (tones). Corrects both.
 //Returns how clear they are: noise gives about half of sf, a signal much more.
-float ELRSLoraDecoder::findStart(const int16_t* iq, int count, float* t, float* offset)
+float ELRSLoraDecoder::findStart(const ELRSSamples& samples, float* t, float* offset)
 {
     const int chips = 1 << this->sf;
     const int length = 2 * chips;
@@ -282,10 +295,10 @@ float ELRSLoraDecoder::findStart(const int16_t* iq, int count, float* t, float* 
     if (fabsf(*offset - whole - this->fraction) > 0.05f) this->setFraction(*offset - whole);
 
     //values of sync chirps are 8 and 16
-    this->transformSymbol(iq, count, *t, true, false);
+    this->transformSymbol(samples, *t, true, false);
     memcpy(this->upPower, this->power, sizeof(float) * chips);
     const float firstSum = this->sum;
-    this->transformSymbol(iq, count, *t + length, true, false);
+    this->transformSymbol(samples, *t + length, true, false);
     int upTone = 0;
     float best = 0;
     for (int k = 0; k < chips; k++)
@@ -303,8 +316,8 @@ float ELRSLoraDecoder::findStart(const int16_t* iq, int count, float* t, float* 
     const float upClear = this->getClearness(upTone);
     const float upOffset = wrap(this->getPeak(upTone) - 16 - whole, chips);
 
-    this->transformSymbol(iq, count, *t + 2 * length, false, false);
-    const int downTone = this->transformSymbol(iq, count, *t + 3 * length, false, true);
+    this->transformSymbol(samples, *t + 2 * length, false, false);
+    const int downTone = this->transformSymbol(samples, *t + 3 * length, false, true);
     if (downTone < 0) return 0;
     const float downClear = this->getClearness(downTone);
     const float downOffset = wrap(this->getPeak(downTone) - whole, chips);
@@ -367,7 +380,7 @@ int ELRSLoraDecoder::correct(int planes, uint8_t* packet) const
 
 //=====================================================================
 //=====================================================================
-bool ELRSLoraDecoder::decode(const int16_t* iq, int count, float t, float window, float freqOffset, bool known, ELRSPacketCheck check, void* context, ELRSLoraResult* result)
+bool ELRSLoraDecoder::decode(const ELRSSamples& samples, float t, float window, float freqOffset, bool known, ELRSPacketCheck check, void* context, ELRSLoraResult* result)
 {
     const int sf = this->sf;
     const int chips = 1 << sf;
@@ -381,11 +394,11 @@ bool ELRSLoraDecoder::decode(const int16_t* iq, int count, float t, float window
 
     memset(result, 0, sizeof(ELRSLoraResult));
 
-    float clear = this->findStart(iq, count, &t, &offset);
+    float clear = this->findStart(samples, &t, &offset);
     if ((fabsf(t - expected) > window + 4) || (fabsf(offset * unit) > ELRS_FREQ_OFFSET_MAX)) return false;
     if ((fabsf(t - expected) > 2) || !known)
     {
-        clear = this->findStart(iq, count, &t, &offset);
+        clear = this->findStart(samples, &t, &offset);
         if ((fabsf(t - expected) > window + 4) || (fabsf(offset * unit) > ELRS_FREQ_OFFSET_MAX)) return false;
     }
     if (clear < 0.7f * sf) return false;
@@ -417,7 +430,7 @@ bool ELRSLoraDecoder::decode(const int16_t* iq, int count, float t, float window
             return true;
         }
 
-        const int k = this->transformSymbol(iq, count, dataStart + j * symbolLength, true, false);
+        const int k = this->transformSymbol(samples, dataStart + j * symbolLength, true, false);
         if (k < 0) break;
         const float top = this->power[k];
         score += this->getClearness(k);

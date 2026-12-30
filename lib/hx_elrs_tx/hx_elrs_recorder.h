@@ -6,6 +6,7 @@
 #include <Arduino.h>
 
 #include "hx_elrs_protocol.h"
+#include "hx_elrs_lora_decoder.h"
 
 //Records output of the receiver of ESP32: I/Q at 1.625MS/s.
 //
@@ -31,10 +32,14 @@ typedef struct
 class ELRSRecorder
 {
 public:
-    //Call before Wi-Fi is started: there is no block of the required size later.
+    //Call before Wi-Fi is started: there is not enough free memory later.
+    //The fixed block of memory for the radio. Allocate it first: other objects could take a part of it.
+    static bool allocateCapture();
     //size: maximum number of samples in a recording
-    static bool allocate(int size);
-    static bool isAllocated();
+    //reserve: free memory to leave, bytes. If less would be left, nothing is allocated.
+    static bool allocate(int size, int reserve);
+    //Frees everything, also the block for the radio. Recorder must not be in use.
+    static void release();
     //Maximum number of samples in a recording, 0 - not allocated
     static int getSize();
     //Call on core 0
@@ -52,8 +57,8 @@ public:
     //Core 1. Returns number of samples, 0 if recording has failed.
     static int filter();
 
-    //I/Q pairs. Valid until the next recording.
-    static const int16_t* getSamples();
+    //Valid until the next recording
+    static const ELRSSamples& getSamples();
     //CPU cycle (core 0) of sample 0
     static uint32_t getStartCycle();
 
