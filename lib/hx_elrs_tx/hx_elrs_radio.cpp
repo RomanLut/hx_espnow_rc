@@ -29,6 +29,10 @@
 
 //Receiver answers this time plus 3/4 of a symbol after the end of the packet. It was measured with SX1280 receiver at all rates.
 #define TELEMETRY_DELAY_US      375
+//Receiver has to answer 200us after the end of the packet, plus delays of its hardware, which are different.
+//Other transmitters listen all the time. This one records only a part, so it has to find the time.
+#define TELEMETRY_DELAY_MIN_US  200
+#define TELEMETRY_DELAY_MAX_US  600
 #define TELEMETRY_LEAD          60      //samples to record before the first sync chirp
 #define TELEMETRY_TAIL          20
 #define TELEMETRY_MISSED_SEARCH 4       //packets, then search around the known time
@@ -142,7 +146,8 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) playSymbols(const uint16_t* 
 static void tune(int mhz, int offset, int trimPpm)
 {
     const int xtal = rtc_clk_xtal_freq_get();
-    rom_set_rf_freq_offset(xtal == 26 ? 1 : xtal == 24 ? 2 : 0, mhz, offset + trimPpm * 2440 * 1024 / 1000000);
+    //error of the crystal is proportional to the frequency: with 40ppm it differs by 3kHz between the first and the last channel
+    rom_set_rf_freq_offset(xtal == 26 ? 1 : xtal == 24 ? 2 : 0, mhz, offset + (int)lroundf(trimPpm * mhz * (1024 / 1e6f)));
 }
 
 //=====================================================================
@@ -773,6 +778,16 @@ void ELRSTxRadio::receive()
         this->timeMissed[this->receiveAfterHop] = 0;
         this->timeKnown[this->receiveAfterHop] = false;
         this->telemetry.timeOffset[this->receiveAfterHop] = this->timeKnown[other] ? this->telemetry.timeOffset[other] : 0;
+    }
+    if (!ok && (count > 0) && !this->timeKnown[0] && !this->timeKnown[1])
+    {
+        //Search: the usual time, then all others from the earliest one, 1.5 symbols apart. Each with all gains.
+        const float step = 3 << rate->sf;
+        const float range = (TELEMETRY_DELAY_MAX_US - TELEMETRY_DELAY_MIN_US) * ELRS_SAMPLES_PER_US;
+        const int place = (this->missed + 1) / sizeof(searchGains) % (2 + (int)ceilf(range / step));
+        const float offset = place == 0 ? 0 : (TELEMETRY_DELAY_MIN_US - TELEMETRY_DELAY_US) * ELRS_SAMPLES_PER_US - step / 2 + (place - 1) * step;
+        this->telemetry.timeOffset[0] = offset;
+        this->telemetry.timeOffset[1] = offset;
     }
     portEXIT_CRITICAL(&this->mux);
 
