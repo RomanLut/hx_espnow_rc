@@ -69,7 +69,7 @@ Settings of ExpressLRS mode can be changed on the RC controller with the officia
 
 ## Receivers
 
-**SBUS wihh transparent bidirectional telemetry**
+**SBUS with transparent bidirectional telemetry**
 - ESP-01 based SBUS receiver: [doc/rx_esp01_sbus.md](doc/rx_esp01_sbus.md)
 - Wemos D1 Mini based SBUS receiver: [doc/rx_d1_mini_sbus.md](doc/rx_d1_mini_sbus.md)
 - ESP32 based SBUS receiver: [doc/rx_esp32_sbus.md](doc/rx_esp32_sbus.md)
