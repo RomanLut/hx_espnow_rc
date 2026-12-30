@@ -13,13 +13,13 @@ Open source RC link based on ESP-NOW for ESP32 and ESP8266 https://romanlut.gith
 - [x] build ESP32 based SBUS output receiver, LR mode 
 - [x] external module for Jumper T-Lite: select active profile by CH16 value 
 - [x] DYI RC Controller
-- [ ] test range with xq-02a amplifier
 - [x] external module for Jumper T-Lite: multiple profiles in xml file
 - [ ] external module for Jumper T-Lite: web page for profiles editing
 - [x] external module for Jumper T-Lite: bluetooth gamepad mode
 - [x] external module for Jumper T-Lite: telemetry translation: Mavlink stream -> SPORT, CRSF
-- [ ] external module for Jumper T-Lite: telemetry translation: CRSF stream -> SPORT
+- [x] external module for Jumper T-Lite: telemetry translation: CRSF stream -> SPORT
 - [ ] SBUS receiver: SPORT telemetry quering
+- [ ] crsf receiver
 - [x] PPM output
 - [x] Mavlink RC
 - [x] external module for Jumper T-Lite: ExpressLRS transmitter mode
