@@ -192,17 +192,6 @@ DIY RC Controller: [doc/tx_diy_controller.md](doc/tx_diy_controller.md)
 ![alt text](doc/telemetryviewer_diy_yagi.jpg "telemetryiewer diy")
 
 
-## FRSky Patch clone
-
-I also tested with Frsky directional patch 7dbi antenna clone, and I was not able to get any good result with it. I got a lot of failsafe events at 700m already.
-
-![alt text](doc/frskypatch.jpg "frskypatch")
-
-I am not sure if this is caused by poor clone quality, my ability to point in the right direction, or poor antena SWR.
-(I know I have to open the clone and rotate inner part in the right direction).
-
-![alt text](doc/frskypatchinside.jpg "frskypatchinside")
-
 # Packet rate
 
 Packet rate is 50 packets/second in LR and normal modes.
