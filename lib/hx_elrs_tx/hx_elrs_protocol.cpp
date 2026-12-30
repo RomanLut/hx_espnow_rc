@@ -14,12 +14,12 @@
 //333Hz and 100Hz are "Full" rates
 const ELRSTxRate HX_ELRS_RATES[ELRS_RATES_COUNT] =
 {
-    {250,  4000, 27, 6, 8, 14, 8, 4},
-    {150,  6666, 24, 7, 8, 12, 8, 4},
-    { 50, 20000, 21, 8, 8, 12, 8, 2},
-    {500,  2000, 29, 5, 8, 12, 6, 4},
-    {333,  3003, 28, 5, 13, 12, 8, 4},
-    {100, 10000, 23, 7, 13, 12, 8, 4}
+    {250,  4000, 27, 6, 8, 14, 8, 4, -108},
+    {150,  6666, 24, 7, 8, 12, 8, 4, -112},
+    { 50, 20000, 21, 8, 8, 12, 8, 2, -115},
+    {500,  2000, 29, 5, 8, 12, 6, 4, -105},
+    {333,  3003, 28, 5, 13, 12, 8, 4, -105},
+    {100, 10000, 23, 7, 13, 12, 8, 4, -112}
 };
 
 //=====================================================================
@@ -288,6 +288,74 @@ bool ELRSTxProtocol::buildPacket(uint8_t* packet, const uint16_t* channels, uint
 
     this->finishPacket(packet, false);
     return false;
+}
+
+//=====================================================================
+//=====================================================================
+static void unpack4x10(const uint8_t* data, uint16_t* values)
+{
+    uint64_t bits = 0;
+    for (int i = 0; i < 5; i++) bits |= (uint64_t)data[i] << (8 * i);
+    for (int i = 0; i < 4; i++) values[i] = (bits >> (10 * i)) & 1023;
+}
+
+//=====================================================================
+//=====================================================================
+//0...1023 => 172...1811
+static uint16_t expand10(int v)
+{
+    return (v * (1811 - 172) * 2 / 1023 + 172 * 2 + 1) / 2;
+}
+
+//=====================================================================
+//=====================================================================
+//The same calculations as in ExpressLRS receiver
+void ELRSTxProtocol::unpackChannels(const uint8_t* packet, uint16_t* channels) const
+{
+    uint16_t values[4];
+    unpack4x10(packet + 1, values);
+
+    if (isFull(this->rate))
+    {
+        const bool high = packet[0] & 0x40;
+        const bool all = this->switchMode == ELRS_SWITCHES_16CH;
+        const int first = high && all ? 8 : 0;
+        const int second = !high ? 4 : all ? 12 : 8;
+        for (int i = 0; i < 4; i++) channels[first + i] = values[i] << 1;
+        unpack4x10(packet + 6, values);
+        for (int i = 0; i < 4; i++) channels[second + i] = values[i] << 1;
+        if (!all) channels[13] = packet[0] & 0x80 ? 1792 : 191;
+        return;
+    }
+
+    for (int i = 0; i < 4; i++) channels[i] = expand10(values[i]);
+    channels[4] = packet[6] & 0x80 ? 1792 : 191;
+    channels[13] = channels[4];
+
+    if (this->switchMode == ELRS_SWITCHES_HYBRID)
+    {
+        const int number = (packet[6] >> 3) & 7;
+        const int position = packet[6] & 7;
+        if (number >= 6) channels[11] = (packet[6] & 15) * (1792 - 191) / 15 + 191;
+        else channels[5 + number] = position == 0 ? 191 : position == 5 ? 1792 : position > 5 ? 992 : position * 240 + 391;
+    }
+    else
+    {
+        //the last one is transmitter power
+        const int k = ((this->slot & 7) + ((this->slot >> 3) & 1)) & 7;
+        if (k != 7) channels[5 + k] = (packet[6] & 63) * (1792 - 191) / 63 + 191;
+    }
+}
+
+//=====================================================================
+//=====================================================================
+void ELRSTxProtocol::setSignalChannels(uint16_t* channels, uint8_t linkQuality, int8_t rssi) const
+{
+    if (isFull(this->rate) && (this->switchMode == ELRS_SWITCHES_16CH)) return;
+
+    const int low = this->rate->sensitivity;
+    channels[14] = expand10((limit(linkQuality, 0, 100) * 1023 * 2 / 100 + 1) / 2);
+    channels[15] = expand10((limit(rssi, low, -50) - low) * 1023 / (-50 - low));
 }
 
 //=====================================================================

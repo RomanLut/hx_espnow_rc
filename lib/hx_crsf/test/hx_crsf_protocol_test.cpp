@@ -66,6 +66,12 @@ static void testChannels()
         CHECK( feed( parser, frame, size ) == 1 );
         CHECK( parser.getChannels( out ) && memcmp( in, out, sizeof( in ) ) == 0 );
         CHECK( !parser.isPing() );
+
+        //the same payload, without status byte: telemetry viewer does not accept other sizes
+        uint8_t built[64];
+        CHECK( HXCRSFBuildChannels( built, in ) == 26 );
+        buildChannels( frame, in, false );
+        CHECK( built[0] == CRSF_ADDRESS_RADIO && memcmp( built + 1, frame + 1, 25 ) == 0 );
     }
 }
 

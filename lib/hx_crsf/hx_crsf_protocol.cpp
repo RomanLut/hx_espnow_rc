@@ -200,6 +200,27 @@ uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& 
 
 //=====================================================================
 //=====================================================================
+uint8_t HXCRSFBuildChannels( uint8_t* buffer, const uint16_t* channels )
+{
+    uint8_t* p = buffer + 3;
+    uint32_t bits = 0;
+    int count = 0;
+    for ( int i = 0; i < CRSF_CHANNELS_COUNT; i++ )
+    {
+        bits |= (uint32_t)( channels[i] & 0x7FF ) << count;
+        count += 11;
+        while ( count >= 8 )
+        {
+            *p++ = bits & 0xff;
+            bits >>= 8;
+            count -= 8;
+        }
+    }
+    return finishFrame( buffer, CRSF_FRAMETYPE_CHANNELS, p - buffer - 3 );
+}
+
+//=====================================================================
+//=====================================================================
 uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current, uint32_t capacity, uint8_t remaining )
 {
     uint8_t* p = put16( buffer + 3, voltage );

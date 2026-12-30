@@ -109,6 +109,9 @@ typedef struct
 
 uint8_t HXCRSFBuildLinkStatistics( uint8_t* buffer, const HXCRSFLinkStatistics& stats );
 
+//CRSF_CHANNELS_COUNT values, 11 bits each
+uint8_t HXCRSFBuildChannels( uint8_t* buffer, const uint16_t* channels );
+
 //units: 0.1V, 0.1A, used mAh, remaining %
 uint8_t HXCRSFBuildBattery( uint8_t* buffer, uint16_t voltage, uint16_t current, uint32_t capacity = 0, uint8_t remaining = 0 );
 

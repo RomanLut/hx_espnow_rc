@@ -16,7 +16,7 @@
 
 #define STATS_PERIOD_MS     1000
 #define LINK_PERIOD_MS      100     //link statistics for RC transmitter
-#define OUTPUT_LINK_PERIOD_MS 240   //link statistics for HC-06 or USB serial, the same as in ExpressLRS
+#define OUTPUT_LINK_PERIOD_MS 240   //link statistics and channels for HC-06 or USB serial. The period is the same as in ExpressLRS
 
 #define APPLY_WAIT_MS       10000   //for the link after the profile was saved
 #define APPLY_BLIND_MS      1000    //the same, if there is no telemetry
@@ -352,6 +352,21 @@ void ModeELRS::outputLinkStatistics( const ELRSTelemetryState& state, HC06Interf
 
 //=====================================================================
 //=====================================================================
+//Channels as they reach flight controller. Their number and resolution depend on the switch mode.
+void ModeELRS::outputChannels( HC06Interface* externalBTSerial )
+{
+    static_assert( ELRS_CHANNELS_COUNT == CRSF_CHANNELS_COUNT, "channels count" );
+
+    uint16_t channels[ELRS_CHANNELS_COUNT];
+    if ( !this->radio.getReceivedChannels( channels ) ) return;
+
+    uint8_t frame[CRSF_FRAME_SIZE_MAX];
+    const uint8_t size = HXCRSFBuildChannels( frame, channels );
+    this->outputFrame( frame, size, externalBTSerial );
+}
+
+//=====================================================================
+//=====================================================================
 //Link statistics for RC transmitter
 void ModeELRS::sendLinkStatistics( const ELRSTelemetryState& state, Smartport* sport )
 {
@@ -473,6 +488,7 @@ void ModeELRS::loop(
     {
         this->lastOutputLinkTime = millis();
         this->outputLinkStatistics( state, externalBTSerial );
+        this->outputChannels( externalBTSerial );
     }
     this->processFrames( externalBTSerial, sport );
     this->processApply();

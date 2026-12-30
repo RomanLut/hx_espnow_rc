@@ -427,6 +427,79 @@ static void testFull(const ELRSTxRate* rate, ELRSSwitchMode mode)
 
 //=====================================================================
 //=====================================================================
+//Channels which flight controller gets, after all of them were sent several times
+static void getReceived(int hz, ELRSSwitchMode mode, const uint16_t* channels, uint16_t* received)
+{
+    ELRSTxProtocol protocol;
+    const ELRSTxRate* rate = ELRSTxProtocol::findRate(hz);
+    protocol.init(uid, rate, 2, mode);
+    for (int i = 0; i < ELRS_CHANNELS_COUNT; i++) received[i] = 0;
+    for (int n = 0; n < 200; n++, protocol.nextSlot())
+    {
+        if (protocol.isTelemetrySlot()) continue;
+        uint8_t packet[ELRS_PACKET_SIZE_MAX];
+        if (!protocol.buildPacket(packet, channels, 3, n & 2, true, n * rate->interval / 1000)) protocol.unpackChannels(packet, received);
+    }
+    protocol.setSignalChannels(received, 100, -50);
+}
+
+//=====================================================================
+//=====================================================================
+static void testReceived(int hz, ELRSSwitchMode mode, const uint16_t* channels, const uint16_t* expected)
+{
+    uint16_t received[ELRS_CHANNELS_COUNT];
+    getReceived(hz, mode, channels, received);
+    for (int i = 0; i < ELRS_CHANNELS_COUNT; i++)
+    {
+        if (received[i] != expected[i]) printf("%d Hz, mode %d, channel %d: %d, expected %d\n", hz, mode, i + 1, received[i], expected[i]);
+        check(received[i] == expected[i], "received channel");
+    }
+}
+
+//=====================================================================
+//=====================================================================
+//Expected values are calculated with functions of ExpressLRS 4.0.0 receiver
+static void testReceivedChannels()
+{
+    static const uint16_t channels[ELRS_CHANNELS_COUNT] = { 172, 1811, 992, 1001, 1811, 172, 1811, 992, 600, 800, 1200, 1500, 700, 1100, 300, 400 };
+
+    //channel 5: 2 positions, channel 13 is not sent, 14: arming, 15: link quality, 16: RSSI
+    static const uint16_t wide[] = { 172, 1811, 992, 1000, 1792, 191, 1792, 1004, 597, 800, 1207, 1512, 0, 1792, 1811, 1811 };
+    static const uint16_t hybrid[] = { 172, 1811, 992, 1000, 1792, 191, 1792, 992, 631, 871, 1111, 1578, 0, 1792, 1811, 1811 };
+    for (int hz : { 50, 150, 250, 500 })
+    {
+        testReceived(hz, ELRS_SWITCHES_WIDE, channels, wide);
+        testReceived(hz, ELRS_SWITCHES_HYBRID, channels, hybrid);
+    }
+
+    static const uint16_t full8[] = { 172, 1810, 992, 1000, 1810, 172, 1810, 992, 0, 0, 0, 0, 0, 1792, 1811, 1811 };
+    static const uint16_t full12[] = { 172, 1810, 992, 1000, 1810, 172, 1810, 992, 600, 800, 1200, 1500, 0, 1792, 1811, 1811 };
+    static const uint16_t full16[] = { 172, 1810, 992, 1000, 1810, 172, 1810, 992, 600, 800, 1200, 1500, 700, 1100, 300, 400 };
+    for (int hz : { 100, 333 })
+    {
+        testReceived(hz, ELRS_SWITCHES_8CH, channels, full8);
+        testReceived(hz, ELRS_SWITCHES_12CH, channels, full12);
+        testReceived(hz, ELRS_SWITCHES_16CH, channels, full16);
+    }
+
+    //the middle of all switches, disarmed
+    uint16_t middle[ELRS_CHANNELS_COUNT], received[ELRS_CHANNELS_COUNT];
+    for (auto& c : middle) c = 992;
+    getReceived(250, ELRS_SWITCHES_HYBRID, middle, received);
+    check((received[4] == 191) && (received[13] == 191), "received: disarmed");
+    for (int i = 5; i < 11; i++) check(received[i] == 992, "received: middle");
+
+    //RSSI: from sensitivity of the rate to -50 dBm
+    ELRSTxProtocol protocol;
+    protocol.init(uid, ELRSTxProtocol::findRate(250), 64, ELRS_SWITCHES_WIDE);
+    protocol.setSignalChannels(received, 0, -120);
+    check((received[14] == 172) && (received[15] == 172), "received: no signal");
+    protocol.setSignalChannels(received, 50, -79);
+    check((received[14] == 992) && (received[15] == 991), "received: signal");
+}
+
+//=====================================================================
+//=====================================================================
 int main()
 {
     ELRSLoraDecoder* decoder = new ELRSLoraDecoder();
@@ -447,6 +520,7 @@ int main()
     }
 
     testHybrid();
+    testReceivedChannels();
 
     for (int hz : { 100, 333 })
     {

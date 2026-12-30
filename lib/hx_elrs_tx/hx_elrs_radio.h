@@ -69,6 +69,7 @@ private:
     uint16_t channels[ELRS_CHANNELS_COUNT];
     bool haveChannels;
     uint32_t channelsTime;
+    uint16_t receivedChannels[ELRS_CHANNELS_COUNT];
     ELRSTxRadioStats stats;
 
     uint16_t symbols[ELRS_SYMBOLS_MAX];
@@ -156,6 +157,9 @@ public:
     void getTelemetry(ELRSTelemetryState* result);
     //millis() of the last correct packet. Valid if connected.
     uint32_t getLastTelemetryTime() const { return this->lastTelemetryTime; }
+    //Channels as flight controller gets them from receiver, ELRS_CHANNELS_COUNT values in CRSF units.
+    //Returns false if receiver does not output channels: it is not connected, or its Model ID is different. Requires telemetry.
+    bool getReceivedChannels(uint16_t* result);
     //CRSF frame from flight controller, up to ELRS_FRAME_SIZE_MAX bytes. Returns its size, or 0.
     int takeTelemetryFrame(uint8_t* buffer);
 };

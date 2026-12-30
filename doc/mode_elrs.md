@@ -98,7 +98,7 @@ Supported CRSF baud rates: **400000** (recommended and default), **115200**, **9
 
 With SBUS input, the module converts supported CRSF telemetry from the flight controller to S.Port for the radio. With CRSF input, it forwards CRSF frames from the flight controller to the radio unchanged.
 
-Telemetry is also shared over the **HC-06** Bluetooth module as CRSF.
+Telemetry is also shared over the **HC-06** Bluetooth module as CRSF, together with link statistics and [channels](#channels-over-bluetooth).
 
 ## CRSF
 
@@ -124,6 +124,18 @@ With SBUS input, the radio receives the following S.Port sensors.
 | **VFAS** | Battery voltage |
 | **A2** | Battery current, 0.1A. 25.5A max |
 | **Alt** | Altitude |
+
+## Channels over Bluetooth
+
+Applications such as [Telemetry Viewer](https://github.com/RomanLut/android-taranis-smartport-telemetry) can show RC channels. The module sends them over HC-06 as a CRSF channels frame, about 4 times per second, after each link statistics frame. If `usb_serial_telemetry_output` is enabled, all this data goes to USB serial instead.
+
+Values are the ones which the flight controller gets from an ExpressLRS 4.x receiver over CRSF, not the ones which come from the RC controller:
+
+- Resolution and number of channels depend on the [switch mode](#switch-modes). For example, channel 5 has only 2 positions with `"WIDE"` and `"HYBRID"`.
+- Channels which are not sent in the current mode are 0, about 880 us.
+- Channel 14 is arming state, channel 15 is link quality, channel 16 is RSSI. In `16CH` mode they are ordinary channels.
+
+The module calculates these values from the packets it has sent, so packets lost on the way are not taken into account. Channels are sent only while the receiver is connected and its Model ID matches. They are not sent if `elrs_telemetry` is `"OFF"`, because then the module does not know if the receiver is connected.
 
 # Failsafe
 

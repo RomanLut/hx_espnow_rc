@@ -403,6 +403,7 @@ bool ELRSTxRadio::startReceiveTask(bool useTelemetry)
     this->receiveBusy = false;
     this->downlink.start(rate->size);
     memset(&this->telemetry, 0, sizeof(this->telemetry));
+    memset(this->receivedChannels, 0, sizeof(this->receivedChannels));
     this->gain = searchGains[0];
     this->missed = 0;
     this->history = 0;
@@ -617,6 +618,7 @@ void ELRSTxRadio::run()
             }
 
             portENTER_CRITICAL(&this->mux);
+            if (sent && !sync) this->protocol.unpackChannels(packet, this->receivedChannels);
             ELRSTxRadioStats& s = this->stats;
             if (sent) s.packets++; else s.latePackets++;
             if (sync) s.syncPackets++;
@@ -870,6 +872,20 @@ void ELRSTxRadio::getTelemetry(ELRSTelemetryState* result)
     const uint32_t mask = (1u << TELEMETRY_HISTORY) - 1;
     result->downLinkQuality = this->historyCount ? 100 * __builtin_popcount(this->history & mask) / this->historyCount : 0;
     portEXIT_CRITICAL(&this->mux);
+}
+
+//=====================================================================
+//=====================================================================
+bool ELRSTxRadio::getReceivedChannels(uint16_t* result)
+{
+    ELRSUplinkStatistics uplink;
+    portENTER_CRITICAL(&this->mux);
+    const bool ok = this->isConnected() && this->downlink.getStatistics(&uplink) && uplink.modelMatch;
+    memcpy(result, this->receivedChannels, sizeof(this->receivedChannels));
+    portEXIT_CRITICAL(&this->mux);
+
+    if (ok) this->protocol.setSignalChannels(result, uplink.linkQuality, uplink.antenna ? uplink.rssi2 : uplink.rssi1);
+    return ok;
 }
 
 //=====================================================================

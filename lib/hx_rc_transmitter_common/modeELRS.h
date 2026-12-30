@@ -45,6 +45,7 @@ private:
     void getLinkStatistics( const ELRSTelemetryState& state, HXCRSFLinkStatistics* stats );
     void sendLinkStatistics( const ELRSTelemetryState& state, Smartport* sport );
     void outputLinkStatistics( const ELRSTelemetryState& state, HC06Interface* externalBTSerial );
+    void outputChannels( HC06Interface* externalBTSerial );
     void outputFrame( uint8_t* frame, uint8_t size, HC06Interface* externalBTSerial );
     void processFrames( HC06Interface* externalBTSerial, Smartport* sport );
 

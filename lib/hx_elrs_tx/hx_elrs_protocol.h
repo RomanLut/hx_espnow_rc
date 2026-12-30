@@ -29,6 +29,7 @@ typedef struct
     uint8_t preamble;       //symbols
     uint8_t cr;             //coding rate 4/cr
     uint8_t hop;            //packets on one frequency
+    int8_t sensitivity;     //dBm, as in ExpressLRS. Receiver scales RSSI channel with it
 } ELRSTxRate;
 
 //Meaning of the mode depends on the packet size of the rate
@@ -103,6 +104,14 @@ public:
 
     //Packet for the current slot, getRate()->size bytes. Channels are in CRSF units, 172...1811. Returns true for SYNC packet.
     bool buildPacket(uint8_t* packet, const uint16_t* channels, uint8_t powerCode, bool ack, bool connected, uint32_t timeMs);
+
+    //Channels which receiver outputs to flight controller over CRSF, in CRSF units.
+    //Call for each packet of the current slot which was really sent, except SYNC. Only channels of this packet are changed.
+    //Start with zeros: receiver outputs 0 for channels which it has never got.
+    void unpackChannels(const uint8_t* packet, uint16_t* channels) const;
+
+    //Receiver replaces channels 15 and 16 with link quality and RSSI, except in 16CH mode. rssi: dBm, negative
+    void setSignalChannels(uint16_t* channels, uint8_t linkQuality, int8_t rssi) const;
 
     void nextSlot();
 
